@@ -135,6 +135,17 @@ public class AdminUserService {
         return toDetail(userRepository.save(user));
     }
 
+    @Transactional
+    public AdminUserDetailResponse setRoomFinder(UUID id, boolean enabled) {
+        AppUser user = findUser(id);
+        boolean was = Boolean.TRUE.equals(user.getIsLookingForRoom());
+        user.setIsLookingForRoom(enabled);
+        if (enabled && !was) {
+            user.setRoomFinderSince(java.time.OffsetDateTime.now());
+        }
+        return toDetail(userRepository.save(user));
+    }
+
     private AppUser findUser(UUID id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));

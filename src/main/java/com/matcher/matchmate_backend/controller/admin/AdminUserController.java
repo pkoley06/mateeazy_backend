@@ -66,7 +66,17 @@ public class AdminUserController {
         return ResponseEntity.ok(adminUserService.setSuspended(id, request.suspended(), request.reason()));
     }
 
+    @PatchMapping("/{id}/room-finder")
+    public ResponseEntity<AdminUserDetailResponse> setRoomFinder(
+            @PathVariable UUID id,
+            @RequestBody SetRoomFinderRequest request
+    ) {
+        return ResponseEntity.ok(adminUserService.setRoomFinder(id, request.enabled()));
+    }
+
     public record SetActiveRequest(boolean active) {}
+
+    public record SetRoomFinderRequest(boolean enabled) {}
 
     public record SetSuspendedRequest(boolean suspended, String reason) {}
 }

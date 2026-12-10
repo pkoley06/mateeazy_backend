@@ -257,6 +257,8 @@ class DiscoveryFeedIntegrationTest {
                 .guestTolerance(GuestTolerance.NEVER)
                 .lastKnownLocation(location)
                 .onboardingCompleted(onboardingCompleted)
+                // Off unless a test opts in; real new accounts default to on.
+                .isLookingForRoom(false)
                 .build();
     }
 }

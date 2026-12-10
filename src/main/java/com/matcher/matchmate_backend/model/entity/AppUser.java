@@ -138,7 +138,7 @@ public class AppUser {
     /** Room Finder Mode. Push toggles live in {@link UserNotificationPreferences} since V12. */
     @Column(name = "is_looking_for_room", nullable = false)
     @Builder.Default
-    private Boolean isLookingForRoom = false; // off until the user opts in
+    private Boolean isLookingForRoom = true; // on for new accounts; user or admin can switch it off
 
     /**
      * Room Finder Mode gender filter (V19): only rooms whose {@code genderPreference} is ALL
@@ -158,7 +158,8 @@ public class AppUser {
 
     /** When Room Finder Mode was last switched on; drives the "listed X ago" label. */
     @Column(name = "room_finder_since")
-    private OffsetDateTime roomFinderSince;
+    @Builder.Default
+    private OffsetDateTime roomFinderSince = OffsetDateTime.now();
 
     public com.matcher.matchmate_backend.model.enums.listing.GenderPreference effectiveRoomFinderGender() {
         return com.matcher.matchmate_backend.model.enums.listing.GenderPreference
