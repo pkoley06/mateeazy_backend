@@ -61,4 +61,8 @@ public class ListingResponse {
     private String hostAvatarUrl;
     private String hostOccupationTitle;
     private Boolean isRoomSeekerHost;
+
+    // Viewer-relative; only filled by GET /listings/{id} for someone else's room.
+    private Integer matchPercentage;
+    private List<String> compatibilityHighlights;
 }

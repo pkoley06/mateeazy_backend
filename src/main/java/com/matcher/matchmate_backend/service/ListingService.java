@@ -37,17 +37,20 @@ public class ListingService {
     private final AppUserRepository userRepository;
     private final NotificationService notificationService;
     private final StorageService storageService;
+    private final MatchingHeuristicEngine matchingEngine;
 
     public ListingService(
             ListingRepository listingRepository,
             AppUserRepository userRepository,
             NotificationService notificationService,
-            StorageService storageService
+            StorageService storageService,
+            MatchingHeuristicEngine matchingEngine
     ) {
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.storageService = storageService;
+        this.matchingEngine = matchingEngine;
     }
 
     @Transactional
@@ -150,7 +153,7 @@ public class ListingService {
     }
 
     @Transactional
-    public ListingResponse getById(UUID listingId) {
+    public ListingResponse getById(UUID listingId, UUID viewerId) {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
         AppUser host = listing.getHostUser();
@@ -158,12 +161,24 @@ public class ListingService {
             // Disabled, deleted or suspended hosts are excluded from discovery; keep direct links consistent.
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
-        return toResponse(listing);
+        ListingResponse response = toResponse(listing);
+        addCompatibility(response, viewerId, host);
+        return response;
     }
 
     @Transactional
     public List<ListingResponse> getMine(UUID hostUserId) {
         return listingRepository.findByHostUserId(hostUserId).stream().map(this::toResponse).toList();
+    }
+
+    /** Same score and tags as the Discover card, so a room opened any other way shows them too. */
+    private void addCompatibility(ListingResponse response, UUID viewerId, AppUser host) {
+        if (viewerId == null || host == null || viewerId.equals(host.getId())) return;
+        userRepository.findById(viewerId).ifPresent(viewer -> {
+            MatchingHeuristicEngine.MatchResult match = matchingEngine.evaluate(viewer, host);
+            response.setMatchPercentage(match.matchPercentage());
+            response.setCompatibilityHighlights(match.compatibilityHighlights());
+        });
     }
 
     /** How long after posting the owner may still change a listing's content. */

@@ -43,11 +43,12 @@ public class DiscoveryController {
             @RequestParam(required = false) String furnishingStatus,
             @RequestParam(defaultValue = "DISTANCE") String sortBy,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "false") boolean expandIfEmpty
     ) {
         DiscoveryFeedResponse response = discoveryService.getFeed(
                 principal.getUserId(), lat, lng, radiusKm, gender, minAge, maxAge, smoking, diet,
-                minRent, maxRent, listingType, roomType, furnishingStatus, sortBy, page, size);
+                minRent, maxRent, listingType, roomType, furnishingStatus, sortBy, page, size, expandIfEmpty);
         return ResponseEntity.ok(response);
     }
 }

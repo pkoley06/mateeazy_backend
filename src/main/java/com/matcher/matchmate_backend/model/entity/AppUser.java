@@ -161,6 +161,17 @@ public class AppUser {
     @Builder.Default
     private OffsetDateTime roomFinderSince = OffsetDateTime.now();
 
+    /** Admin legal hold (V38): the nightly purge skips a held account. */
+    @Column(name = "deletion_hold", nullable = false)
+    @Builder.Default
+    private Boolean deletionHold = false;
+
+    @Column(name = "deletion_hold_reason", length = 500)
+    private String deletionHoldReason;
+
+    @Column(name = "deletion_hold_at")
+    private OffsetDateTime deletionHoldAt;
+
     public com.matcher.matchmate_backend.model.enums.listing.GenderPreference effectiveRoomFinderGender() {
         return com.matcher.matchmate_backend.model.enums.listing.GenderPreference
                 .effectiveRoomFinderGender(roomFinderGender, gender);

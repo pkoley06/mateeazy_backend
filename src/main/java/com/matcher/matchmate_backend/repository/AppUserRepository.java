@@ -68,6 +68,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     long countByOnboardingCompletedTrue();
     List<AppUser> findTop5ByOrderByCreatedAtDesc();
 
+    /** Admin deletions page. */
+    Page<AppUser> findByAccountStatus(AccountStatus accountStatus, Pageable pageable);
+
     /** AccountPurgeScheduler: rows whose grace period has lapsed. */
     List<AppUser> findByAccountStatusAndScheduledPurgeAtBefore(AccountStatus accountStatus, OffsetDateTime cutoff);
 

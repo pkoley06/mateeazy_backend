@@ -24,4 +24,7 @@ public class DiscoveryFeedResponse {
     // isLast() getter and serialize this as "last", not the "isLast" the API contract specifies.
     @JsonProperty("isLast")
     private boolean isLast;
+
+    /** True when nothing was within the radius, so these are the nearest at any distance. */
+    private boolean expanded;
 }

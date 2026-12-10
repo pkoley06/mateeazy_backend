@@ -43,6 +43,8 @@ public class DiscoveryService {
 
     private static final int MIN_RADIUS_KM = 2;
     private static final int MAX_RADIUS_KM = 50;
+    /** Further than any two points on Earth: "no distance limit". */
+    private static final double ANYWHERE_METERS = 21_000_000;
 
     private final ListingRepository listingRepository;
     private final AppUserRepository userRepository;
@@ -81,7 +83,8 @@ public class DiscoveryService {
             String furnishingStatusParam,
             String sortByParam,
             int page,
-            int size
+            int size,
+            boolean expandIfEmpty
     ) {
         AppUser seeker = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
@@ -126,16 +129,28 @@ public class DiscoveryService {
         double viewerGuest = viewerHasLifestyle ? matchingEngine.guestScore(seeker.getGuestTolerance()) : 0.5;
         double viewerDiet = viewerHasLifestyle ? matchingEngine.dietScore(seeker.getDietaryPreference()) : 0.4;
 
+        long totalElements = listingRepository.countCandidates(
+                lat, lng, radiusMeters, currentUserId, gender, minAge, maxAge,
+                smokingOnly, dietOnly, minRent, maxRent, listingType, roomType, furnishingStatus,
+                includeSeekers, viewerGender, viewerOwnGender);
+        // Nothing around and the viewer has not limited the distance: show the nearest instead of
+        // an empty app. Every other filter still applies.
+        boolean expanded = false;
+        if (expandIfEmpty && totalElements == 0) {
+            radiusMeters = ANYWHERE_METERS;
+            sortBy = "DISTANCE";
+            totalElements = listingRepository.countCandidates(
+                    lat, lng, radiusMeters, currentUserId, gender, minAge, maxAge,
+                    smokingOnly, dietOnly, minRent, maxRent, listingType, roomType, furnishingStatus,
+                    includeSeekers, viewerGender, viewerOwnGender);
+            expanded = totalElements > 0;
+        }
         List<DiscoveryCandidateProjection> candidates = listingRepository.findCandidateIdsWithDistance(
                 lat, lng, radiusMeters, currentUserId, gender, minAge, maxAge,
                 smokingOnly, dietOnly, minRent, maxRent, listingType, roomType, furnishingStatus,
                 includeSeekers, viewerGender, viewerOwnGender, sortBy,
                 viewerHasLifestyle, viewerSmoking, viewerCleanliness, viewerSleep, viewerGuest, viewerDiet,
                 safeSize, safePage * safeSize);
-        long totalElements = listingRepository.countCandidates(
-                lat, lng, radiusMeters, currentUserId, gender, minAge, maxAge,
-                smokingOnly, dietOnly, minRent, maxRent, listingType, roomType, furnishingStatus,
-                includeSeekers, viewerGender, viewerOwnGender);
 
         List<DiscoveryCardResponse> content = buildCards(seeker, candidates);
 
@@ -149,6 +164,7 @@ public class DiscoveryService {
                 .totalElements(totalElements)
                 .totalPages(totalPages)
                 .isLast(isLast)
+                .expanded(expanded)
                 .build();
     }
 

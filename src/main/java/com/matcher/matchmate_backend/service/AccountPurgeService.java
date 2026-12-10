@@ -4,9 +4,11 @@ import com.google.firebase.auth.AuthErrorCode;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.matcher.matchmate_backend.model.entity.AppUser;
+import com.matcher.matchmate_backend.model.entity.DeletedAccount;
 import com.matcher.matchmate_backend.model.entity.Listing;
 import com.matcher.matchmate_backend.model.enums.auth.AccountStatus;
 import com.matcher.matchmate_backend.repository.AppUserRepository;
+import com.matcher.matchmate_backend.repository.DeletedAccountRepository;
 import com.matcher.matchmate_backend.repository.ListingCommentLikeRepository;
 import com.matcher.matchmate_backend.repository.ListingCommentRepository;
 import com.matcher.matchmate_backend.repository.ListingLikeRepository;
@@ -18,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,6 +54,7 @@ public class AccountPurgeService {
     private final UserBlockRepository userBlockRepository;
     private final StorageService storageService;
     private final FirebaseAuth firebaseAuth;
+    private final DeletedAccountRepository deletedAccountRepository;
 
     public AccountPurgeService(
             AppUserRepository userRepository,
@@ -60,7 +64,8 @@ public class AccountPurgeService {
             ListingCommentLikeRepository listingCommentLikeRepository,
             UserBlockRepository userBlockRepository,
             StorageService storageService,
-            FirebaseAuth firebaseAuth
+            FirebaseAuth firebaseAuth,
+            DeletedAccountRepository deletedAccountRepository
     ) {
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
@@ -70,6 +75,7 @@ public class AccountPurgeService {
         this.userBlockRepository = userBlockRepository;
         this.storageService = storageService;
         this.firebaseAuth = firebaseAuth;
+        this.deletedAccountRepository = deletedAccountRepository;
     }
 
     /** Its own transaction per user, called from a different bean (the scheduler) so this method's @Transactional actually applies. */
@@ -85,6 +91,11 @@ public class AccountPurgeService {
         // suspension can never be laundered by deleting and waiting it out.
         if (Boolean.TRUE.equals(user.getIsSuspended())) {
             log.info("Skipping purge of suspended account {} - suspension survives the grace period", userId);
+            return;
+        }
+
+        if (Boolean.TRUE.equals(user.getDeletionHold())) {
+            log.info("Skipping purge of account {} - held by an admin", userId);
             return;
         }
 
@@ -118,6 +129,14 @@ public class AccountPurgeService {
         //    chat message they sent or received, plus reports, notification preferences, etc.
         userRepository.delete(user);
         userRepository.flush();
+
+        deletedAccountRepository.save(DeletedAccount.builder()
+                .userId(userId)
+                .primaryAuthProvider(user.getPrimaryAuthProvider())
+                .accountCreatedAt(user.getCreatedAt())
+                .deletionRequestedAt(user.getDeletionRequestedAt())
+                .purgedAt(OffsetDateTime.now())
+                .build());
 
         log.info("Permanently deleted account {} (Firebase user, chats and profile)", userId);
     }

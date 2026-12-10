@@ -42,8 +42,11 @@ public class ListingController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ListingResponse> getById(@PathVariable UUID id) {
-        return ResponseEntity.ok(listingService.getById(id));
+    public ResponseEntity<ListingResponse> getById(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        return ResponseEntity.ok(listingService.getById(id, principal != null ? principal.getUserId() : null));
     }
 
     @GetMapping("/my")

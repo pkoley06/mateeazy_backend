@@ -219,6 +219,29 @@ class DiscoveryFeedIntegrationTest {
     }
 
     @Test
+    void emptyAreaShowsTheNearestOnlyWhenAsked() throws Exception {
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT + 3))
+                        .param("lng", String.valueOf(SEEKER_LNG + 3))
+                        .param("radiusKm", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.expanded").value(false));
+
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT + 3))
+                        .param("lng", String.valueOf(SEEKER_LNG + 3))
+                        .param("radiusKm", "10")
+                        .param("expandIfEmpty", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expanded").value(true))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].hostName").value("Far Host"));
+    }
+
+    @Test
     void unauthenticatedRequestIsRejected() throws Exception {
         mockMvc.perform(get("/api/v1/discovery"))
                 .andExpect(status().isUnauthorized());
