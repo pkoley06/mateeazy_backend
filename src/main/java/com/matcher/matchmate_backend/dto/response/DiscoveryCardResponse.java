@@ -45,6 +45,12 @@ public class DiscoveryCardResponse {
     private String city;
     private GenderPreference genderPreference;
     private Double distanceKm;
+    /** Room cards only. Null when the host never said. */
+    private com.matcher.matchmate_backend.model.enums.listing.HostResidency hostResidency;
+    /** Room cards only: false when the host's habits are irrelevant, so no match is sent. */
+    private Boolean matchApplies;
+    /** Room cards only, so the client can check them against the viewer's habits. */
+    private List<String> houseRules;
     /** Null when either side hasn't finished the lifestyle questionnaire yet. */
     private Integer matchPercentage;
     private List<String> compatibilityHighlights;

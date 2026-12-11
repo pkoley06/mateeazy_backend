@@ -102,6 +102,11 @@ public class Listing {
     @Column(name = "washroom_type", length = 20)
     private FacilitySharing washroomType;
 
+    /** V39; null on rooms listed before the question existed. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "host_residency", length = 20)
+    private HostResidency hostResidency;
+
     @Column(name = "is_available", nullable = false)
     @Builder.Default
     private Boolean isAvailable = true;
@@ -113,6 +118,18 @@ public class Listing {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
+
+    /**
+     * Whether the host's habits say anything about living in this room: they live there
+     * (unanswered counts as yes) and the room does not have both its own kitchen and washroom.
+     * Mirrored by the match_score CASE in ListingRepository.
+     */
+    @Transient
+    public boolean isMatchApplicable() {
+        boolean livesHere = hostResidency == null || hostResidency == HostResidency.LIVES_HERE;
+        boolean selfContained = kitchenType == FacilitySharing.PRIVATE && washroomType == FacilitySharing.PRIVATE;
+        return livesHere && !selfContained;
+    }
 
     /** Derived view kept for API compatibility with clients that still read the boolean. */
     @Transient

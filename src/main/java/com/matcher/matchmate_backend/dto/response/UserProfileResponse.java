@@ -42,6 +42,8 @@ public class UserProfileResponse {
     private List<String> missingLifestyleFields;
     /** Discover header "Room seeker" toggle (persisted as app_users.is_looking_for_room). */
     private Boolean isRoomSeeker;
+    /** True while Room Finder Mode is only on by default: the user never chose it. */
+    private Boolean roomFinderUnchosen;
     /** ROOM or MATE: what the user is finding while Room Finder Mode is on. */
     private com.matcher.matchmate_backend.model.enums.listing.RoomFinderGoal roomFinderGoal;
     /** Effective Room Finder gender filter (never null: falls back to the user's own gender). */

@@ -83,4 +83,7 @@ public class ListingUpdateRequest {
     private FacilitySharing kitchenType;
 
     private FacilitySharing washroomType;
+
+    /** Who the seeker would live with; optional so older app versions keep working. */
+    private com.matcher.matchmate_backend.model.enums.listing.HostResidency hostResidency;
 }

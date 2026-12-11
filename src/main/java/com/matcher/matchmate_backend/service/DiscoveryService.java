@@ -230,8 +230,13 @@ public class DiscoveryService {
 
     private DiscoveryCardResponse listingCard(AppUser viewer, Listing listing, double distanceKm, boolean likedByMe) {
         AppUser host = listing.getHostUser();
-        MatchingHeuristicEngine.MatchResult match = matchingEngine.evaluate(viewer, host);
+        MatchingHeuristicEngine.MatchResult match = listing.isMatchApplicable()
+                ? matchingEngine.evaluate(viewer, host)
+                : MatchingHeuristicEngine.MatchResult.incomplete();
         return personCard(host, match)
+                .hostResidency(listing.getHostResidency())
+                .matchApplies(listing.isMatchApplicable())
+                .houseRules(listing.getHouseRules())
                 .listingId(listing.getId())
                 .title(listing.getTitle())
                 .listingType(listing.getListingType())

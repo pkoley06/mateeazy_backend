@@ -181,6 +181,19 @@ public class NotificationService {
     }
 
     /**
+     * Whether a seeker should hear about a room, and with what score. Null = no alert (a
+     * dealbreaker or a poor fit with a future flatmate). A result without a percentage means
+     * alert without quoting one: the score does not apply, or a profile is incomplete.
+     */
+    private MatchingHeuristicEngine.MatchResult alertMatch(AppUser seeker, Listing listing) {
+        if (!listing.isMatchApplicable()) return MatchingHeuristicEngine.MatchResult.incomplete();
+        MatchingHeuristicEngine.MatchResult match = matchingEngine.evaluate(seeker, listing.getHostUser());
+        if (match == null) return MatchingHeuristicEngine.MatchResult.incomplete();
+        if (match.matchPercentage() != null && match.matchPercentage() < 50) return null;
+        return match;
+    }
+
+    /**
      * Triggered when a new room is listed (either by a user or admin).
      * Finds all room seekers whose search radius covers the new listing's location and
      * who have "Rooms listed nearby" switched on, calculates the compatibility match
@@ -203,34 +216,27 @@ public class NotificationService {
             log.info("[FCM] Found {} matching seekers within radius for listing #{}", matchingSeekers.size(), listing.getId());
 
             for (AppUser seeker : matchingSeekers) {
-                MatchingHeuristicEngine.MatchResult match = matchingEngine.evaluate(seeker, listing.getHostUser());
-                if (match != null && match.isDisqualified()) {
-                    log.info("[Match] Skipping seeker #{} for listing #{}: disqualified by lifestyle dealbreaker",
-                            seeker.getId(), listing.getId());
+                MatchingHeuristicEngine.MatchResult match = alertMatch(seeker, listing);
+                if (match == null) {
+                    log.info("[Match] Skipping seeker #{} for listing #{}: poor lifestyle fit", seeker.getId(), listing.getId());
                     continue;
                 }
-                int matchPercent = (match != null && match.matchPercentage() != null)
-                        ? match.matchPercentage()
-                        : 85;
-
-                if (matchPercent < 50) {
-                    log.info("[Match] Skipping seeker #{} for listing #{}: match percentage ({}%) below threshold",
-                            seeker.getId(), listing.getId(), matchPercent);
-                    continue;
-                }
+                Integer matchPercent = match.matchPercentage();
 
                 String roomTypeStr = listing.getRoomType() != null
                         ? listing.getRoomType().name().replace('_', ' ')
                         : "place";
 
-                String title = "🏠 New Room Match! (" + matchPercent + "% Match)";
+                String title = matchPercent != null
+                        ? "🏠 New Room Match! (" + matchPercent + "% Match)"
+                        : "🏠 New room near you";
                 String body = listing.getHostUser().getFullName() + " listed a " + roomTypeStr
                         + " in " + listing.getLocalityName() + " within your search radius.";
 
                 Map<String, String> data = new HashMap<>();
                 data.put("type", "ROOM_LISTING_MATCH");
                 data.put("listingId", String.valueOf(listing.getId()));
-                data.put("matchPercentage", String.valueOf(matchPercent));
+                if (matchPercent != null) data.put("matchPercentage", String.valueOf(matchPercent));
                 data.put("hostUserId", String.valueOf(listing.getHostUser().getId()));
                 data.put("locality", listing.getLocalityName() != null ? listing.getLocalityName() : "");
                 data.put("route", "/discover/room/" + listing.getId());
@@ -422,21 +428,12 @@ public class NotificationService {
                 AppUser host = listing.getHostUser();
                 if (host == null) continue;
 
-                MatchingHeuristicEngine.MatchResult match = matchingEngine.evaluate(seeker, host);
-                if (match != null && match.isDisqualified()) {
-                    log.info("[Match] Skipping host #{} for seeker #{}: disqualified by lifestyle dealbreaker",
-                            host.getId(), seeker.getId());
+                MatchingHeuristicEngine.MatchResult match = alertMatch(seeker, listing);
+                if (match == null) {
+                    log.info("[Match] Skipping host #{} for seeker #{}: poor lifestyle fit", host.getId(), seeker.getId());
                     continue;
                 }
-                int matchPercent = (match != null && match.matchPercentage() != null)
-                        ? match.matchPercentage()
-                        : 85;
-
-                if (matchPercent < 50) {
-                    log.info("[Match] Skipping host #{} for seeker #{}: match percentage ({}%) below threshold",
-                            host.getId(), seeker.getId(), matchPercent);
-                    continue;
-                }
+                Integer matchPercent = match.matchPercentage();
 
                 // Once per host per Room Finder session: this fan-out re-runs on every room-seeker /
                 // alert-area save, and a host with several listings near the seeker appears once per listing.
@@ -445,14 +442,16 @@ public class NotificationService {
                     continue;
                 }
 
-                String title = "👋 New Roommate Match! (" + matchPercent + "% Match)";
-                String body = seeker.getFullName() + " is looking for a room in your area ("
-                        + matchPercent + "% compatibility match).";
+                String title = matchPercent != null
+                        ? "👋 New Roommate Match! (" + matchPercent + "% Match)"
+                        : "👋 Someone nearby needs a room";
+                String body = seeker.getFullName() + " is looking for a room in your area"
+                        + (matchPercent != null ? " (" + matchPercent + "% compatibility match)." : ".");
 
                 Map<String, String> data = new HashMap<>();
                 data.put("type", "ROOM_SEEKER_MATCH");
                 data.put("seekerUserId", String.valueOf(seeker.getId()));
-                data.put("matchPercentage", String.valueOf(matchPercent));
+                if (matchPercent != null) data.put("matchPercentage", String.valueOf(matchPercent));
                 data.put("listingId", String.valueOf(listing.getId()));
                 data.put("route", "/users/" + seeker.getId());
                 data.put("click_action", "FLUTTER_NOTIFICATION_CLICK");

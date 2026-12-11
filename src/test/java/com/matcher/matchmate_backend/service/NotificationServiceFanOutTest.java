@@ -2,6 +2,7 @@ package com.matcher.matchmate_backend.service;
 
 import com.matcher.matchmate_backend.model.entity.AppUser;
 import com.matcher.matchmate_backend.model.entity.Listing;
+import com.matcher.matchmate_backend.model.enums.listing.HostResidency;
 import com.matcher.matchmate_backend.repository.AppUserRepository;
 import com.matcher.matchmate_backend.repository.ListingCommentRepository;
 import com.matcher.matchmate_backend.repository.ListingRepository;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -127,6 +129,57 @@ class NotificationServiceFanOutTest {
         service.notifyHostsForNewSeeker(seeker); // e.g. the alert-area save right after the room-seeker toggle
 
         verify(inboxService, times(1)).record(eq(host.getId()), eq("ROOM_SEEKER_MATCH"), anyString(), anyString(), anyMap());
+    }
+
+    @Test
+    void ownerListingAlertsWithoutAScoreAndNeverReadsTheOwnersHabits() {
+        Listing owned = nearbyRoom(HostResidency.OWNER);
+        AppUser seeker = seekerNear(owned);
+
+        service.notifyHostsForNewSeeker(seeker);
+
+        ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
+        verify(inboxService).record(eq(host.getId()), eq("ROOM_SEEKER_MATCH"), title.capture(), anyString(), anyMap());
+        assertThat(title.getValue()).doesNotContain("%");
+        verifyNoInteractions(matchingEngine);
+    }
+
+    @Test
+    void unknownScoreIsNotReportedAsAPercentage() {
+        AppUser seeker = seekerNear(nearbyRoom(HostResidency.LIVES_HERE));
+        when(matchingEngine.evaluate(any(), any())).thenReturn(MatchingHeuristicEngine.MatchResult.incomplete());
+
+        service.notifyHostsForNewSeeker(seeker);
+
+        ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
+        verify(inboxService).record(eq(host.getId()), eq("ROOM_SEEKER_MATCH"), title.capture(), anyString(), anyMap());
+        assertThat(title.getValue()).doesNotContain("%");
+    }
+
+    @Test
+    void poorFitWithAFutureFlatmateIsStillSkipped() {
+        AppUser seeker = seekerNear(nearbyRoom(null));
+        when(matchingEngine.evaluate(any(), any()))
+                .thenReturn(new MatchingHeuristicEngine.MatchResult(30, List.of()));
+
+        service.notifyHostsForNewSeeker(seeker);
+
+        verify(inboxService, never()).record(any(), anyString(), anyString(), anyString(), anyMap());
+    }
+
+    private Listing nearbyRoom(HostResidency residency) {
+        Listing listing = Listing.builder().id(UUID.randomUUID()).hostUser(host).hostResidency(residency).build();
+        when(listingRepository.findActiveListingsWithinRadius(any(), anyDouble(), any(), any()))
+                .thenReturn(List.of(listing));
+        when(ledger.claim(any(), any(), any())).thenReturn(true);
+        return listing;
+    }
+
+    private static AppUser seekerNear(Listing listing) {
+        AppUser seeker = user("Seeker");
+        seeker.setTargetSearchLocation(new GeometryFactory().createPoint(new Coordinate(73.8, 18.5)));
+        seeker.setRoomFinderSince(OffsetDateTime.now());
+        return seeker;
     }
 
     private static AppUser user(String name) {

@@ -96,6 +96,8 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                                l.created_at AS created_at,
                                CASE
                                  WHEN :viewerHasLifestyle = FALSE THEN 0.0
+                                 WHEN NOT (COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                                      AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE')) THEN NULL
                                  WHEN u.smoking_habit IS NULL OR u.cleanliness_level IS NULL OR u.sleep_schedule IS NULL OR u.guest_tolerance IS NULL OR u.dietary_preference IS NULL THEN NULL
                                  WHEN (:viewerSmoking = 'NON_SMOKER' AND u.smoking_habit = 'REGULAR_SMOKER') OR (:viewerSmoking = 'REGULAR_SMOKER' AND u.smoking_habit = 'NON_SMOKER') THEN 0.0
                                  ELSE (
@@ -124,9 +126,15 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                           AND (:gender IS NULL OR u.gender = :gender)
                           AND (:minAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) >= :minAge)
                           AND (:maxAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) <= :maxAge)
-                          AND (:smokingOnly = FALSE OR u.smoking_habit = 'NON_SMOKER'
+                          AND (:smokingOnly = FALSE
+                               OR (u.smoking_habit = 'NON_SMOKER'
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
                                OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'no smoking'))
-                          AND (:dietOnly = FALSE OR u.dietary_preference IN ('VEGETARIAN', 'VEGAN')
+                          AND (:dietOnly = FALSE
+                               OR (u.dietary_preference IN ('VEGETARIAN', 'VEGAN')
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
                                OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'vegetarian only'))
                           AND (:minRent IS NULL OR l.rent_amount >= :minRent)
                           AND (:maxRent IS NULL OR l.rent_amount <= :maxRent)
@@ -241,9 +249,15 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                           AND (:gender IS NULL OR u.gender = :gender)
                           AND (:minAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) >= :minAge)
                           AND (:maxAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) <= :maxAge)
-                          AND (:smokingOnly = FALSE OR u.smoking_habit = 'NON_SMOKER'
+                          AND (:smokingOnly = FALSE
+                               OR (u.smoking_habit = 'NON_SMOKER'
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
                                OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'no smoking'))
-                          AND (:dietOnly = FALSE OR u.dietary_preference IN ('VEGETARIAN', 'VEGAN')
+                          AND (:dietOnly = FALSE
+                               OR (u.dietary_preference IN ('VEGETARIAN', 'VEGAN')
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
                                OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'vegetarian only'))
                           AND (:minRent IS NULL OR l.rent_amount >= :minRent)
                           AND (:maxRent IS NULL OR l.rent_amount <= :maxRent)

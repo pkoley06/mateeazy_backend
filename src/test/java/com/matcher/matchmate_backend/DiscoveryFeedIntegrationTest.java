@@ -219,6 +219,42 @@ class DiscoveryFeedIntegrationTest {
     }
 
     @Test
+    void ownerListedRoomHasNoMatchAndItsOwnersHabitsCountForNothing() throws Exception {
+        // A non-smoking owner who does not live there, with no house rules.
+        AppUser owner = userRepository.save(completeUser("owner-uid", "Owner", nearbyPoint(0.001, 0.001), true));
+        Listing owned = listingFor(owner, nearbyPoint(0.001, 0.001));
+        owned.setHostResidency(com.matcher.matchmate_backend.model.enums.listing.HostResidency.OWNER);
+        listingRepository.save(owned);
+
+        // Nearest first by distance, but behind the scored room under Best Match.
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT))
+                        .param("lng", String.valueOf(SEEKER_LNG))
+                        .param("radiusKm", "10")
+                        .param("listingType", "HAVE_ROOM")
+                        .param("sortBy", "BEST_MATCH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].hostName").value("Near Host"))
+                .andExpect(jsonPath("$.content[0].matchApplies").value(true))
+                .andExpect(jsonPath("$.content[1].hostName").value("Owner"))
+                .andExpect(jsonPath("$.content[1].matchApplies").value(false))
+                .andExpect(jsonPath("$.content[1].matchPercentage").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT))
+                        .param("lng", String.valueOf(SEEKER_LNG))
+                        .param("radiusKm", "10")
+                        .param("listingType", "HAVE_ROOM")
+                        .param("smoking", "NON_SMOKER_ONLY")
+                        .param("diet", "VEGETARIAN_ONLY"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].hostName").value("Near Host"));
+    }
+
+    @Test
     void emptyAreaShowsTheNearestOnlyWhenAsked() throws Exception {
         mockMvc.perform(get("/api/v1/discovery")
                         .header("Authorization", "Bearer " + seekerToken)

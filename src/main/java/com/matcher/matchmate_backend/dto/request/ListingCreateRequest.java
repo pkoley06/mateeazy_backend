@@ -3,6 +3,7 @@ package com.matcher.matchmate_backend.dto.request;
 import com.matcher.matchmate_backend.model.enums.listing.FacilitySharing;
 import com.matcher.matchmate_backend.model.enums.listing.FurnishingStatus;
 import com.matcher.matchmate_backend.model.enums.listing.GenderPreference;
+import com.matcher.matchmate_backend.model.enums.listing.HostResidency;
 import com.matcher.matchmate_backend.model.enums.listing.ListingType;
 import com.matcher.matchmate_backend.model.enums.listing.RoomType;
 import jakarta.validation.constraints.Max;
@@ -95,4 +96,7 @@ public class ListingCreateRequest {
 
     /** SHARED / PRIVATE washroom; optional. */
     private FacilitySharing washroomType;
+
+    /** Who the seeker would live with; optional so older app versions keep working. */
+    private HostResidency hostResidency;
 }

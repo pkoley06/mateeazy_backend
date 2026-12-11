@@ -79,6 +79,7 @@ public class ListingService {
                 .genderPreference(resolveGenderPreference(request.getGenderPreference(), request.getOpenToAllGenders(), host))
                 .kitchenType(request.getKitchenType())
                 .washroomType(request.getWashroomType())
+                .hostResidency(request.getHostResidency())
                 .isAvailable(true)
                 .build();
 
@@ -96,7 +97,10 @@ public class ListingService {
         Listing listing = findOwnedListing(requesterUserId, listingId);
 
         // Content is editable for 24h after posting; hiding / showing the listing stays available.
-        if (isEditWindowClosed(listing) && changesContent(request)) {
+        // A room listed before "who will they live with?" existed may answer it once at any age.
+        boolean firstResidencyAnswer = listing.getHostResidency() == null && !changesContent(request);
+        if (isEditWindowClosed(listing)
+                && (changesContent(request) || (request.getHostResidency() != null && !firstResidencyAnswer))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "A listing can only be edited within 24 hours of posting. You can still hide it or delete it.");
         }
@@ -136,6 +140,7 @@ public class ListingService {
         if (request.getIsAvailable() != null) listing.setIsAvailable(request.getIsAvailable());
         if (request.getKitchenType() != null) listing.setKitchenType(request.getKitchenType());
         if (request.getWashroomType() != null) listing.setWashroomType(request.getWashroomType());
+        if (request.getHostResidency() != null) listing.setHostResidency(request.getHostResidency());
 
         ListingResponse response = toResponse(listingRepository.save(listing));
         // Best-effort cleanup of photos the owner just removed. Never fails the request.
@@ -162,7 +167,7 @@ public class ListingService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
         ListingResponse response = toResponse(listing);
-        addCompatibility(response, viewerId, host);
+        if (listing.isMatchApplicable()) addCompatibility(response, viewerId, host);
         return response;
     }
 
@@ -189,7 +194,7 @@ public class ListingService {
                 && listing.getCreatedAt().plus(EDIT_WINDOW).isBefore(java.time.OffsetDateTime.now());
     }
 
-    /** True when the request touches anything other than the availability flag. */
+    /** True when the request touches anything other than availability and host residency. */
     private static boolean changesContent(ListingUpdateRequest r) {
         return r.getListingType() != null || r.getTitle() != null || r.getRentAmount() != null
                 || r.getDepositAmount() != null || r.getRoomType() != null || r.getFurnishingStatus() != null
@@ -274,6 +279,8 @@ public class ListingService {
                 .isAvailable(listing.getIsAvailable())
                 .kitchenType(listing.getKitchenType())
                 .washroomType(listing.getWashroomType())
+                .hostResidency(listing.getHostResidency())
+                .matchApplies(listing.isMatchApplicable())
                 .createdAt(listing.getCreatedAt())
                 .updatedAt(listing.getUpdatedAt())
                 .hostName(hostName)

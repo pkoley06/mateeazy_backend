@@ -51,6 +51,10 @@ public class ListingResponse {
     /** SHARED / PRIVATE; null when the host never said. */
     private FacilitySharing kitchenType;
     private FacilitySharing washroomType;
+    /** Null when the host never said. */
+    private com.matcher.matchmate_backend.model.enums.listing.HostResidency hostResidency;
+    /** False when the host's habits are irrelevant to the seeker; no match is sent then. */
+    private Boolean matchApplies;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 

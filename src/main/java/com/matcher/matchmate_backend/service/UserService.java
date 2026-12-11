@@ -87,7 +87,8 @@ public class UserService {
         boolean wasSeeker = Boolean.TRUE.equals(user.getIsLookingForRoom());
         if (isRoomSeeker != null) {
             user.setIsLookingForRoom(isRoomSeeker);
-            if (isRoomSeeker && !wasSeeker) {
+            // Also stamps someone confirming a mode that was only on by default.
+            if (isRoomSeeker && (!wasSeeker || user.getRoomFinderSince() == null)) {
                 user.setRoomFinderSince(java.time.OffsetDateTime.now());
             }
         }
@@ -364,6 +365,7 @@ public class UserService {
                 .isProfileComplete(user.getOnboardingCompleted())
                 .missingLifestyleFields(missingLifestyleFields(user))
                 .isRoomSeeker(user.getIsLookingForRoom() != null ? user.getIsLookingForRoom() : Boolean.FALSE)
+                .roomFinderUnchosen(Boolean.TRUE.equals(user.getIsLookingForRoom()) && user.getRoomFinderSince() == null)
                 .roomFinderGoal(user.getRoomFinderGoal())
                 .roomFinderGender(user.effectiveRoomFinderGender())
                 .directFollowEnabled(user.getDirectFollowEnabled() != null ? user.getDirectFollowEnabled() : Boolean.TRUE)
