@@ -255,20 +255,30 @@ class DiscoveryFeedIntegrationTest {
     }
 
     @Test
-    void familyRoomIsNotHiddenByTheGenderFilter() throws Exception {
-        // The seeker is male, so a female-only room is filtered out and a family room is not.
+    void familyRoomIsOnlyForPeopleLookingAsAFamily() throws Exception {
         AppUser family = userRepository.save(completeUser("family-uid", "Family Host", nearbyPoint(0.025, 0.025), true));
         Listing forFamily = listingFor(family, nearbyPoint(0.025, 0.025));
         forFamily.setGenderPreference(com.matcher.matchmate_backend.model.enums.listing.GenderPreference.FAMILY);
         listingRepository.save(forFamily);
 
-        AppUser women = userRepository.save(completeUser("women-uid", "Women Host", nearbyPoint(0.03, 0.03), true));
-        Listing forWomen = listingFor(women, nearbyPoint(0.03, 0.03));
-        forWomen.setGenderPreference(com.matcher.matchmate_backend.model.enums.listing.GenderPreference.FEMALE);
-        listingRepository.save(forWomen);
-
+        // The seeker is a single man, so the family room is not shown to him.
         mockMvc.perform(get("/api/v1/discovery")
                         .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT))
+                        .param("lng", String.valueOf(SEEKER_LNG))
+                        .param("radiusKm", "10")
+                        .param("listingType", "HAVE_ROOM"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].hostName").value("Near Host"));
+
+        // The same person, looking as a family, sees the open room and the family room.
+        AppUser asFamily = completeUser("as-family-uid", "Looking As Family", nearbyPoint(0, 0), true);
+        asFamily.setRoomFinderGender(com.matcher.matchmate_backend.model.enums.listing.GenderPreference.FAMILY);
+        asFamily = userRepository.save(asFamily);
+        String familyToken = jwtTokenProvider.generateToken(asFamily.getId(), asFamily.getFirebaseUid());
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + familyToken)
                         .param("lat", String.valueOf(SEEKER_LAT))
                         .param("lng", String.valueOf(SEEKER_LNG))
                         .param("radiusKm", "10")

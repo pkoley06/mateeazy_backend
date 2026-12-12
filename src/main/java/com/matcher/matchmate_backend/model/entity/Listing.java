@@ -139,6 +139,6 @@ public class Listing {
     /** Derived view kept for API compatibility with clients that still read the boolean. */
     @Transient
     public boolean isOpenToAllGenders() {
-        return genderPreference == null || genderPreference.admitsAnyGender();
+        return genderPreference == null || genderPreference.isOpenToAll();
     }
 }
