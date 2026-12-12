@@ -163,6 +163,7 @@ public class AdminListingService {
     public void delete(UUID id) {
         Listing listing = findListing(id);
         List<String> photoUrls = new ArrayList<>(listing.getPhotoUrls());
+        if (listing.getVideoUrls() != null) photoUrls.addAll(listing.getVideoUrls());
         listingRepository.delete(listing);
         photoUrls.stream().filter(storageService::isManagedUrl).forEach(storageService::delete);
     }

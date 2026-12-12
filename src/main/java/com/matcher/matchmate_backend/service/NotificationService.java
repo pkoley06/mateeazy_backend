@@ -205,6 +205,7 @@ public class NotificationService {
 
         try {
             String genderPreference = listing.getGenderPreference() != null
+                    && !listing.getGenderPreference().admitsAnyGender()
                     ? listing.getGenderPreference().name()
                     : "ALL";
             List<AppUser> matchingSeekers = userRepository.findMatchingSeekersForListing(

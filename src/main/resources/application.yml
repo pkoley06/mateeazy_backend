@@ -92,6 +92,9 @@ app:
     local-dir: ${STORAGE_LOCAL_DIR:./uploads}
     max-profile-photo-bytes: ${STORAGE_MAX_PROFILE_PHOTO_BYTES:204800}
     max-listing-photos-total-bytes: ${STORAGE_MAX_LISTING_PHOTOS_TOTAL_BYTES:2097152}
+    # A room's walkthrough video (<= 30 s, trimmed and compressed by the app). Keep under the
+    # proxy's client_max_body_size (16M).
+    max-listing-video-bytes: ${STORAGE_MAX_LISTING_VIDEO_BYTES:15728640}
     # Gallery GIFs sent in chat are stored unchanged (re-encoding drops the animation).
     max-chat-gif-bytes: ${STORAGE_MAX_CHAT_GIF_BYTES:5242880}
   gifs:

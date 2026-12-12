@@ -75,6 +75,11 @@ public class Listing {
     @Builder.Default
     private List<String> photoUrls = new ArrayList<>();
 
+    /** Short walkthrough clips (V40); photos and videos together are capped at ten. */
+    @Column(name = "video_urls", columnDefinition = "text[]")
+    @Builder.Default
+    private List<String> videoUrls = new ArrayList<>();
+
     @Column(name = "move_in_date")
     private LocalDate moveInDate;
 
@@ -134,6 +139,6 @@ public class Listing {
     /** Derived view kept for API compatibility with clients that still read the boolean. */
     @Transient
     public boolean isOpenToAllGenders() {
-        return genderPreference == null || genderPreference.isOpenToAll();
+        return genderPreference == null || genderPreference.admitsAnyGender();
     }
 }

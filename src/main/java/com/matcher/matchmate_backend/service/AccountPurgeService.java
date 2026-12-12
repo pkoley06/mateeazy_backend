@@ -108,7 +108,9 @@ public class AccountPurgeService {
         // 2. Stored files: listing photos, then the avatar.
         List<Listing> listings = listingRepository.findByHostUserId(userId);
         for (Listing listing : listings) {
-            for (String url : listing.getPhotoUrls()) {
+            java.util.List<String> media = new java.util.ArrayList<>(listing.getPhotoUrls());
+            if (listing.getVideoUrls() != null) media.addAll(listing.getVideoUrls());
+            for (String url : media) {
                 if (storageService.isManagedUrl(url)) storageService.delete(url);
             }
         }

@@ -4,17 +4,24 @@ import com.matcher.matchmate_backend.model.enums.auth.Gender;
 
 /**
  * Who a host wants to share the room with. {@link #ALL} means open to every gender;
- * the other values mirror the selectable chips in the create-room wizard.
+ * the other values mirror the selectable chips in the create-room wizard. {@link #FAMILY} says
+ * who the room is meant for without restricting gender.
  */
 public enum GenderPreference {
     ALL,
     MALE,
     FEMALE,
     NON_BINARY,
-    OTHER;
+    OTHER,
+    FAMILY;
 
     public boolean isOpenToAll() {
         return this == ALL;
+    }
+
+    /** No gender is excluded, so gender filters never hide the room. */
+    public boolean admitsAnyGender() {
+        return this == ALL || this == FAMILY;
     }
 
     /**
@@ -50,6 +57,6 @@ public enum GenderPreference {
 
     /** SQL-side form of {@link #effectiveRoomFinderGender}: null when no filtering applies. */
     public static String sqlFilterValue(GenderPreference effective) {
-        return effective == null || effective == ALL ? null : effective.name();
+        return effective == null || effective.admitsAnyGender() ? null : effective.name();
     }
 }

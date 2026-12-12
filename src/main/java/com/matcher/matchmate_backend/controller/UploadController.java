@@ -3,6 +3,7 @@ package com.matcher.matchmate_backend.controller;
 import com.matcher.matchmate_backend.security.AuthenticatedUserPrincipal;
 import com.matcher.matchmate_backend.service.ChatMediaQuotaService;
 import com.matcher.matchmate_backend.storage.ImageProcessingService;
+import com.matcher.matchmate_backend.storage.Mp4Probe;
 import com.matcher.matchmate_backend.storage.StorageService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,13 @@ public class UploadController {
 
     @Value("${app.storage.max-chat-audio-bytes:8388608}")
     private long maxChatAudioBytes;
+
+    /** Room walkthrough clip, after the app trimmed and compressed it; stays under the proxy's 16 MB. */
+    @Value("${app.storage.max-listing-video-bytes:15728640}")
+    private long maxListingVideoBytes;
+
+    /** The app caps clips at 30 seconds; a second of slack covers container rounding. */
+    private static final double MAX_LISTING_VIDEO_SECONDS = 31.0;
 
     private final ChatMediaQuotaService mediaQuotaService;
 
@@ -99,6 +107,33 @@ public class UploadController {
                 .toList();
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("urls", urls));
+    }
+
+    /** One short walkthrough video for a room: MP4, at most 30 seconds, stored as-is. */
+    @PostMapping("/listing-video")
+    public ResponseEntity<Map<String, String>> uploadListingVideo(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @RequestParam("file") MultipartFile file
+    ) {
+        byte[] bytes = readBytes(file);
+        if (bytes.length == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No file provided");
+        }
+        if (bytes.length > maxListingVideoBytes) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Videos can be at most " + (maxListingVideoBytes / (1024 * 1024)) + " MB");
+        }
+        if (!Mp4Probe.isMp4(bytes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only MP4 videos are accepted here");
+        }
+        double seconds = Mp4Probe.durationSeconds(bytes).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read the video's length"));
+        if (seconds > MAX_LISTING_VIDEO_SECONDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Videos can be at most 30 seconds");
+        }
+        String key = "listings/" + principal.getUserId() + "/" + UUID.randomUUID() + ".mp4";
+        StorageService.StoredObject stored = storageService.upload(key, bytes, "video/mp4");
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("url", stored.url()));
     }
 
     /**

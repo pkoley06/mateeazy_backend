@@ -67,6 +67,8 @@ public class ListingUpdateRequest {
 
     private List<String> photoUrls;
 
+    private List<String> videoUrls;
+
     private LocalDate moveInDate;
 
     private List<String> amenities;

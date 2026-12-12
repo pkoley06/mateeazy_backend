@@ -79,6 +79,9 @@ public class ListingCreateRequest {
     /** Already-uploaded photo URLs, obtained from POST /api/v1/uploads/listing-photos. */
     private List<String> photoUrls;
 
+    /** Already-uploaded clips from POST /api/v1/uploads/listing-video; with photos, at most ten. */
+    private List<String> videoUrls;
+
     private LocalDate moveInDate;
 
     private List<String> amenities;

@@ -112,6 +112,60 @@ class ListingControllerIntegrationTest {
                 .andExpect(jsonPath("$[0].id").value(listingId));
     }
 
+    private Map<String, Object> roomRequest(List<String> photos, List<String> videos) {
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("listingType", "HAVE_ROOM");
+        request.put("title", "Room with a walkthrough");
+        request.put("rentAmount", 9000);
+        request.put("depositAmount", 18000);
+        request.put("roomType", "PRIVATE");
+        request.put("furnishingStatus", "SEMI_FURNISHED");
+        request.put("latitude", 22.5697);
+        request.put("longitude", 88.4325);
+        request.put("localityName", "Salt Lake, Sector V");
+        request.put("city", "Kolkata");
+        request.put("photoUrls", photos);
+        request.put("videoUrls", videos);
+        return request;
+    }
+
+    @Test
+    void videosRideAlongPhotosUpToTenItemsTogether() throws Exception {
+        List<String> photos = java.util.stream.IntStream.range(0, 7).mapToObj(i -> "https://example.com/p" + i + ".jpg").toList();
+        List<String> videos = List.of("https://example.com/a.mp4", "https://example.com/b.mp4", "https://example.com/c.mp4");
+
+        mockMvc.perform(post("/api/v1/listings")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(roomRequest(photos, videos))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.photoUrls.length()").value(7))
+                .andExpect(jsonPath("$.videoUrls[2]").value("https://example.com/c.mp4"));
+
+        mockMvc.perform(post("/api/v1/listings")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                roomRequest(photos, List.of("https://example.com/a.mp4", "https://example.com/b.mp4",
+                                        "https://example.com/c.mp4", "https://example.com/d.mp4")))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aClipOverThirtySecondsIsRefused() throws Exception {
+        byte[] tooLong = com.matcher.matchmate_backend.storage.Mp4ProbeTest.clip(0, 1000, 45000, false);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/v1/uploads/listing-video")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "tour.mp4", "video/mp4", tooLong))
+                        .header("Authorization", "Bearer " + hostToken))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/v1/uploads/listing-video")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "tour.mp4", "video/mp4", "not a video".getBytes()))
+                        .header("Authorization", "Bearer " + hostToken))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void invalidPayloadIsRejected() throws Exception {
         Map<String, Object> missingFields = Map.of("listingType", "HAVE_ROOM");

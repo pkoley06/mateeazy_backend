@@ -58,6 +58,7 @@ public class ListingService {
         AppUser host = userRepository.findById(hostUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
+        requireMediaWithinLimit(request.getPhotoUrls(), request.getVideoUrls());
         Listing listing = Listing.builder()
                 .hostUser(host)
                 .listingType(request.getListingType())
@@ -73,6 +74,7 @@ public class ListingService {
                 .postalCode(trimToNull(request.getPostalCode()))
                 .description(request.getDescription())
                 .photoUrls(request.getPhotoUrls() != null ? new ArrayList<>(request.getPhotoUrls()) : new ArrayList<>())
+                .videoUrls(request.getVideoUrls() != null ? new ArrayList<>(request.getVideoUrls()) : new ArrayList<>())
                 .moveInDate(request.getMoveInDate())
                 .amenities(request.getAmenities() != null ? new ArrayList<>(request.getAmenities()) : new ArrayList<>())
                 .houseRules(request.getHouseRules() != null ? new ArrayList<>(request.getHouseRules()) : new ArrayList<>())
@@ -121,6 +123,16 @@ public class ListingService {
         if (request.getStateName() != null) listing.setStateName(trimToNull(request.getStateName()));
         if (request.getPostalCode() != null) listing.setPostalCode(trimToNull(request.getPostalCode()));
         if (request.getDescription() != null) listing.setDescription(request.getDescription());
+        requireMediaWithinLimit(
+                request.getPhotoUrls() != null ? request.getPhotoUrls() : listing.getPhotoUrls(),
+                request.getVideoUrls() != null ? request.getVideoUrls() : listing.getVideoUrls());
+        List<String> removedVideoUrls = List.of();
+        if (request.getVideoUrls() != null) {
+            removedVideoUrls = (listing.getVideoUrls() != null ? listing.getVideoUrls() : List.<String>of()).stream()
+                    .filter(url -> !request.getVideoUrls().contains(url))
+                    .toList();
+            listing.setVideoUrls(new ArrayList<>(request.getVideoUrls()));
+        }
         List<String> removedPhotoUrls = List.of();
         if (request.getPhotoUrls() != null) {
             List<String> previousPhotoUrls = listing.getPhotoUrls();
@@ -145,6 +157,7 @@ public class ListingService {
         ListingResponse response = toResponse(listingRepository.save(listing));
         // Best-effort cleanup of photos the owner just removed. Never fails the request.
         removedPhotoUrls.stream().filter(storageService::isManagedUrl).forEach(storageService::delete);
+        removedVideoUrls.stream().filter(storageService::isManagedUrl).forEach(storageService::delete);
         return response;
     }
 
@@ -152,7 +165,8 @@ public class ListingService {
     @Transactional
     public void delete(UUID requesterUserId, UUID listingId) {
         Listing listing = findOwnedListing(requesterUserId, listingId);
-        List<String> photoUrls = listing.getPhotoUrls();
+        List<String> photoUrls = new ArrayList<>(listing.getPhotoUrls());
+        if (listing.getVideoUrls() != null) photoUrls.addAll(listing.getVideoUrls());
         listingRepository.delete(listing);
         photoUrls.stream().filter(storageService::isManagedUrl).forEach(storageService::delete);
     }
@@ -200,7 +214,7 @@ public class ListingService {
                 || r.getDepositAmount() != null || r.getRoomType() != null || r.getFurnishingStatus() != null
                 || r.getLatitude() != null || r.getLongitude() != null || r.getLocalityName() != null
                 || r.getCity() != null || r.getStateName() != null || r.getPostalCode() != null
-                || r.getDescription() != null || r.getPhotoUrls() != null || r.getMoveInDate() != null
+                || r.getDescription() != null || r.getPhotoUrls() != null || r.getVideoUrls() != null || r.getMoveInDate() != null
                 || r.getAmenities() != null || r.getHouseRules() != null || r.getGenderPreference() != null
                 || r.getOpenToAllGenders() != null || r.getKitchenType() != null || r.getWashroomType() != null;
     }
@@ -219,6 +233,17 @@ public class ListingService {
     }
 
     /** Explicit preference wins; otherwise bridge the legacy boolean; otherwise open to all. */
+    /** Photos and videos share one allowance, so the app can show them in a single row. */
+    public static final int MAX_MEDIA_ITEMS = 10;
+
+    static void requireMediaWithinLimit(List<String> photoUrls, List<String> videoUrls) {
+        int total = (photoUrls != null ? photoUrls.size() : 0) + (videoUrls != null ? videoUrls.size() : 0);
+        if (total > MAX_MEDIA_ITEMS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "At most " + MAX_MEDIA_ITEMS + " photos and videos per listing");
+        }
+    }
+
     public static GenderPreference resolveGenderPreference(GenderPreference explicit, Boolean legacyOpenToAll, AppUser host) {
         if (explicit != null) return explicit;
         return GenderPreference.fromLegacy(legacyOpenToAll, host != null ? host.getGender() : null);
@@ -271,6 +296,7 @@ public class ListingService {
                 .postalCode(listing.getPostalCode())
                 .description(listing.getDescription())
                 .photoUrls(listing.getPhotoUrls())
+                .videoUrls(listing.getVideoUrls() != null ? listing.getVideoUrls() : List.of())
                 .moveInDate(listing.getMoveInDate())
                 .amenities(listing.getAmenities())
                 .houseRules(listing.getHouseRules() != null ? listing.getHouseRules() : new ArrayList<>())

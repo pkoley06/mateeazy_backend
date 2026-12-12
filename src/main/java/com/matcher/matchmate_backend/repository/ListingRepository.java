@@ -36,7 +36,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
           AND COALESCE(p.notify_seekers_nearby, true) = true
           AND h.id != :seekerUserId
           AND (:seekerGender IS NULL OR l.gender_preference IS NULL
-               OR l.gender_preference = 'ALL' OR l.gender_preference = :seekerGender)
+               OR l.gender_preference IN ('ALL', 'FAMILY') OR l.gender_preference = :seekerGender)
           AND ST_DWithin(
                 l.location,
                 :seekerLocation,
@@ -142,7 +142,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                           AND (:roomType IS NULL OR l.room_type = :roomType)
                           AND (:furnishingStatus IS NULL OR l.furnishing_status = :furnishingStatus)
                           AND (:viewerGender IS NULL OR l.gender_preference IS NULL
-                               OR l.gender_preference = 'ALL' OR l.gender_preference = :viewerGender)
+                               OR l.gender_preference IN ('ALL', 'FAMILY') OR l.gender_preference = :viewerGender)
                         UNION ALL
                         SELECT 'SEEKER' AS kind,
                                u.id AS candidate_id,
@@ -265,7 +265,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                           AND (:roomType IS NULL OR l.room_type = :roomType)
                           AND (:furnishingStatus IS NULL OR l.furnishing_status = :furnishingStatus)
                           AND (:viewerGender IS NULL OR l.gender_preference IS NULL
-                               OR l.gender_preference = 'ALL' OR l.gender_preference = :viewerGender)
+                               OR l.gender_preference IN ('ALL', 'FAMILY') OR l.gender_preference = :viewerGender)
                     ) + (
                         SELECT COUNT(*)
                         FROM app_users u

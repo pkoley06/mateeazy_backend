@@ -255,6 +255,31 @@ class DiscoveryFeedIntegrationTest {
     }
 
     @Test
+    void familyRoomIsNotHiddenByTheGenderFilter() throws Exception {
+        // The seeker is male, so a female-only room is filtered out and a family room is not.
+        AppUser family = userRepository.save(completeUser("family-uid", "Family Host", nearbyPoint(0.025, 0.025), true));
+        Listing forFamily = listingFor(family, nearbyPoint(0.025, 0.025));
+        forFamily.setGenderPreference(com.matcher.matchmate_backend.model.enums.listing.GenderPreference.FAMILY);
+        listingRepository.save(forFamily);
+
+        AppUser women = userRepository.save(completeUser("women-uid", "Women Host", nearbyPoint(0.03, 0.03), true));
+        Listing forWomen = listingFor(women, nearbyPoint(0.03, 0.03));
+        forWomen.setGenderPreference(com.matcher.matchmate_backend.model.enums.listing.GenderPreference.FEMALE);
+        listingRepository.save(forWomen);
+
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT))
+                        .param("lng", String.valueOf(SEEKER_LNG))
+                        .param("radiusKm", "10")
+                        .param("listingType", "HAVE_ROOM"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[1].hostName").value("Family Host"))
+                .andExpect(jsonPath("$.content[1].genderPreference").value("FAMILY"));
+    }
+
+    @Test
     void emptyAreaShowsTheNearestOnlyWhenAsked() throws Exception {
         mockMvc.perform(get("/api/v1/discovery")
                         .header("Authorization", "Bearer " + seekerToken)
