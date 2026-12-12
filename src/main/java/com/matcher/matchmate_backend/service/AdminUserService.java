@@ -47,7 +47,7 @@ public class AdminUserService {
 
         Page<AppUser> result = StringUtils.hasText(search)
                 ? userRepository.searchByNameEmailOrPhone(search.trim(), pageable)
-                : userRepository.findAll(pageable);
+                : userRepository.findAllByIsTeamFalse(pageable);
 
         return PageResponse.of(result, this::toSummary);
     }

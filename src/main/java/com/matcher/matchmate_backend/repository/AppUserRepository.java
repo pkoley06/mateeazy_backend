@@ -22,6 +22,12 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     List<AppUser> findByIsActiveTrueAndIsSuspendedFalse();
 
+    Optional<AppUser> findByIsTeamTrue();
+
+    Page<AppUser> findAllByIsTeamFalse(Pageable pageable);
+
+    long countByIsTeamFalse();
+
     /** Admin console user list search (by name) - see AdminUserService. */
     Page<AppUser> findByFullNameContainingIgnoreCase(String fullName, Pageable pageable);
 

@@ -211,6 +211,9 @@ public class ReportService {
         if (!userRepository.existsById(blockedId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User to block not found");
         }
+        if (userRepository.findById(blockedId).map(u -> Boolean.TRUE.equals(u.getIsTeam())).orElse(false)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The MateEazy Team cannot be blocked");
+        }
 
         if (!blockRepository.existsByBlockerIdAndBlockedId(blockerId, blockedId)) {
             blockRepository.save(UserBlock.builder()

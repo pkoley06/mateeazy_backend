@@ -73,6 +73,7 @@ public class ChatService {
     private final StorageService storageService;
     private final ChatMediaQuotaService mediaQuotaService;
     private final com.matcher.matchmate_backend.repository.MessageReactionRepository messageReactionRepository;
+    private final MessageRevisionStore revisionStore;
 
     public ChatService(
             ConversationRepository conversationRepository,
@@ -84,8 +85,10 @@ public class ChatService {
             ApplicationEventPublisher eventPublisher,
             StorageService storageService,
             ChatMediaQuotaService mediaQuotaService,
-            com.matcher.matchmate_backend.repository.MessageReactionRepository messageReactionRepository
+            com.matcher.matchmate_backend.repository.MessageReactionRepository messageReactionRepository,
+            MessageRevisionStore revisionStore
     ) {
+        this.revisionStore = revisionStore;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
@@ -366,6 +369,68 @@ public class ChatService {
         return toMessageResponse(saved, List.of());
     }
 
+    /**
+     * A message from the MateEazy Team to one user, in their Team conversation (created on the
+     * first message). Staff-initiated, so it needs no request / accept step and ignores blocks.
+     */
+    @Transactional
+    public MessageResponse sendAsTeam(UUID userId, String content) {
+        String trimmed = validateContent(content);
+        AppUser team = userRepository.findByIsTeamTrue()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Team account missing"));
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        Conversation conversation = teamConversation(team, user);
+
+        boolean online = presenceRegistry.isOnline(userId);
+        OffsetDateTime now = OffsetDateTime.now();
+        Message saved = messageRepository.save(Message.builder()
+                .conversation(conversation)
+                .sender(team)
+                .recipient(user)
+                .content(trimmed)
+                .messageType(MessageType.TEXT)
+                .attachmentUrls(new ArrayList<>())
+                .status(online ? MessageStatus.DELIVERED : MessageStatus.SENT)
+                .deliveredAt(online ? now : null)
+                .isEdited(false)
+                .isDeleted(false)
+                .build());
+
+        conversation.setLastMessageAt(now);
+        // A chat the user deleted comes back with a new team message.
+        incrementUnread(conversation, userId);
+        conversationRepository.save(conversation);
+
+        eventPublisher.publishEvent(new MessageSentEvent(
+                conversation.getId(), saved.getId(), team.getId(), userId,
+                trimmed, MessageType.TEXT, List.of(), null, null, saved.getSentAt(), saved.getStatus(),
+                null, null, null));
+        return toMessageResponse(saved, List.of());
+    }
+
+    private Conversation teamConversation(AppUser team, AppUser user) {
+        boolean teamFirst = compareUuids(team.getId(), user.getId()) < 0;
+        AppUser one = teamFirst ? team : user;
+        AppUser two = teamFirst ? user : team;
+        return conversationRepository.findByUserOneIdAndUserTwoId(one.getId(), two.getId())
+                .orElseGet(() -> conversationRepository.save(Conversation.builder()
+                        .userOne(one)
+                        .userTwo(two)
+                        .requestStatus(ConversationRequestStatus.ACCEPTED)
+                        .initiatorUserId(team.getId())
+                        .build()));
+    }
+
+    /** Staff opened a Team conversation: clears the Team side's unread count. */
+    @Transactional
+    public void markTeamConversationRead(UUID conversationId) {
+        Conversation c = loadConversation(conversationId);
+        UUID teamId = Boolean.TRUE.equals(c.getUserOne().getIsTeam()) ? c.getUserOne().getId() : c.getUserTwo().getId();
+        zeroUnread(c, teamId);
+        conversationRepository.save(c);
+    }
+
     @Transactional
     public MessageResponse editMessage(UUID messageId, UUID userId, String newContent) {
         Message message = messageRepository.findById(messageId)
@@ -380,6 +445,7 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Voice messages can't be edited");
         }
         String trimmed = validateContent(newContent);
+        revisionStore.record(message.getId(), "EDIT", message.getContent(), message.getAttachmentUrls());
         message.setContent(trimmed);
         message.setIsEdited(true);
         message.setEditedAt(OffsetDateTime.now());
@@ -409,6 +475,7 @@ public class ChatService {
         if (minutes > 5) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Messages can only be deleted within 5 minutes of sending");
         }
+        revisionStore.record(message.getId(), "DELETE", message.getContent(), message.getAttachmentUrls());
         message.setIsDeleted(true);
         message.setDeletedAt(now);
         message.setContent("This message was deleted");
@@ -707,6 +774,7 @@ public class ChatService {
                 .avatarUrl(other.getAvatarUrl())
                 .isOnline(presenceRegistry.isOnline(other.getId()))
                 .lastSeenAt(other.getLastSeenAt())
+                .isTeam(Boolean.TRUE.equals(other.getIsTeam()))
                 .build();
 
         // The room card pinned in the thread: the other person's newest open room, so a host

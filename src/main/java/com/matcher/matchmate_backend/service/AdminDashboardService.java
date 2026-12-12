@@ -61,7 +61,7 @@ public class AdminDashboardService {
         List<CommunityPost> recentPosts = postRepository.findTop5ByOrderByCreatedAtDesc();
         var pendingByPost = adminCommunityService.pendingByPost(recentPosts.stream().map(CommunityPost::getId).toList());
 
-        long totalUsers = userRepository.count();
+        long totalUsers = userRepository.countByIsTeamFalse();
         long activeUsers = userRepository.countByIsActiveTrue();
         long completedOnboardingUsers = userRepository.countByOnboardingCompletedTrue();
 

@@ -58,7 +58,8 @@ class ChatServiceDeleteChatTest {
     void setUp() {
         service = new ChatService(conversations, messages, mock(AppUserRepository.class), listings, blocks,
                 mock(PresenceRegistry.class), mock(ApplicationEventPublisher.class), mock(StorageService.class),
-                mock(ChatMediaQuotaService.class), mock(MessageReactionRepository.class));
+                mock(ChatMediaQuotaService.class), mock(MessageReactionRepository.class),
+                mock(MessageRevisionStore.class));
         when(blocks.findBlockedUserIdsByBlockerId(any())).thenReturn(java.util.Set.of());
         when(blocks.findBlockerIdsByBlockedId(any())).thenReturn(java.util.Set.of());
         when(listings.findFirstByHostUserIdAndIsAvailableTrueOrderByCreatedAtDesc(any())).thenReturn(Optional.empty());

@@ -20,4 +20,6 @@ public class ConversationParticipantSummary {
     /** Live from {@code PresenceRegistry}, never the persisted mirror. */
     private Boolean isOnline;
     private OffsetDateTime lastSeenAt;
+    /** True for the MateEazy Team account: the app shows its badge and hides block / report. */
+    private Boolean isTeam;
 }

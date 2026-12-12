@@ -56,7 +56,8 @@ class ChatServiceVoiceMessageTest {
         UserBlockRepository blocks = mock(UserBlockRepository.class);
         service = new ChatService(conversations, messages, users, mock(ListingRepository.class), blocks,
                 mock(PresenceRegistry.class), events, storage,
-                mock(ChatMediaQuotaService.class), mock(MessageReactionRepository.class));
+                mock(ChatMediaQuotaService.class), mock(MessageReactionRepository.class),
+                mock(MessageRevisionStore.class));
         chat = Conversation.builder().id(UUID.randomUUID()).userOne(me).userTwo(them).build();
         when(conversations.findById(chat.getId())).thenReturn(Optional.of(chat));
         when(users.findById(ME)).thenReturn(Optional.of(me));

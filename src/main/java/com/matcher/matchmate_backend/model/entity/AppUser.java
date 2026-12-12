@@ -187,6 +187,11 @@ public class AppUser {
     @Column(name = "last_seen_at")
     private OffsetDateTime lastSeenAt;
 
+    /** The "MateEazy Team" account (V41): sends staff messages, is never shown as a person. */
+    @Column(name = "is_team", nullable = false)
+    @Builder.Default
+    private Boolean isTeam = false;
+
     @Column(name = "direct_follow_enabled", nullable = false)
     @Builder.Default
     private Boolean directFollowEnabled = true;
