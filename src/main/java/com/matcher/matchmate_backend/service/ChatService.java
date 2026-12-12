@@ -797,10 +797,12 @@ public class ChatService {
         Page<Message> lastMessagePage = visibleMessages(conversation, viewerUserId, PageRequest.of(0, 1));
         if (!lastMessagePage.isEmpty()) {
             Message last = lastMessagePage.getContent().get(0);
+            // A deleted message is just its "This message was deleted" text, never "Photo" / "GIF".
+            boolean gone = Boolean.TRUE.equals(last.getIsDeleted());
             lastMessageSummary = LastMessageSummary.builder()
                     .content(last.getContent())
-                    .messageType(last.getMessageType())
-                    .attachmentCount(last.getAttachmentUrls() == null ? 0 : last.getAttachmentUrls().size())
+                    .messageType(gone ? MessageType.TEXT : last.getMessageType())
+                    .attachmentCount(gone || last.getAttachmentUrls() == null ? 0 : last.getAttachmentUrls().size())
                     .sentAt(last.getSentAt())
                     .status(last.getStatus())
                     .senderId(last.getSender().getId())

@@ -123,8 +123,10 @@ public class UserService {
         user.setFullName(request.getFullName());
         user.setGender(request.getGender());
         user.setDateOfBirth(request.getDateOfBirth());
+        // Absent = keep the current photo (older apps never send it); blank = remove it.
         if(request.getAvatarUrl() != null){
-            user.setAvatarUrl(request.getAvatarUrl());
+            String avatar = request.getAvatarUrl().trim();
+            user.setAvatarUrl(avatar.isEmpty() ? null : avatar);
         }
         user.setOccupationCategory(request.getOccupationCategory());
         user.setOccupationTitle(request.getOccupationTitle());
