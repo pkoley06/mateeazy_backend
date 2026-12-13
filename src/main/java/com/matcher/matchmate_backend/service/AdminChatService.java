@@ -78,11 +78,15 @@ public class AdminChatService {
     /** Sends [request.content] as the Team. Returns how many people it is going to. */
     public int sendAsTeam(AdminTeamMessageRequest request) {
         String content = request.getContent().trim();
+        String route = cleanRoute(request.getActionRoute());
+        String label = route == null ? null
+                : request.getActionLabel() == null || request.getActionLabel().isBlank()
+                        ? "Open" : request.getActionLabel().trim();
         if (Boolean.TRUE.equals(request.getAll())) {
             List<UUID> ids = userRepository.findByIsActiveTrueAndIsSuspendedFalse().stream()
                     .filter(u -> !Boolean.TRUE.equals(u.getIsTeam()))
                     .map(AppUser::getId).toList();
-            broadcastWorker.submit(() -> deliver(ids, content));
+            broadcastWorker.submit(() -> deliver(ids, content, route, label));
             return ids.size();
         }
         List<UUID> ids = request.getUserIds() == null ? List.of() : request.getUserIds().stream().distinct().toList();
@@ -90,18 +94,30 @@ public class AdminChatService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pick who to message, or send to everyone");
         }
         if (ids.size() <= 20) {
-            deliver(ids, content);
+            deliver(ids, content, route, label);
         } else {
-            broadcastWorker.submit(() -> deliver(ids, content));
+            broadcastWorker.submit(() -> deliver(ids, content, route, label));
         }
         return ids.size();
     }
 
-    private void deliver(List<UUID> userIds, String content) {
+    /** Null when there is no button; rejects anything that is not an app path or an https link. */
+    private static String cleanRoute(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String route = raw.trim();
+        boolean appPath = route.startsWith("/") && !route.startsWith("//");
+        if (!appPath && !route.startsWith("https://")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The destination must be an app path like /listings/new, or an https link");
+        }
+        return route;
+    }
+
+    private void deliver(List<UUID> userIds, String content, String route, String label) {
         int sent = 0;
         for (UUID id : userIds) {
             try {
-                chatService.sendAsTeam(id, content);
+                chatService.sendAsTeam(id, content, route, label);
                 sent++;
             } catch (RuntimeException e) {
                 log.warn("[Team] message to {} failed: {}", id, e.getMessage());
@@ -161,6 +177,8 @@ public class AdminChatService {
                 .sentAt(m.getSentAt())
                 .isEdited(m.getIsEdited())
                 .isDeleted(m.getIsDeleted())
+                .actionRoute(m.getActionRoute())
+                .actionLabel(m.getActionLabel())
                 .revisions(revisionStore.forMessage(m.getId()).stream()
                         .map(r -> new AdminChatResponse.Revision(r.kind(), r.content(), r.changedAt()))
                         .toList())

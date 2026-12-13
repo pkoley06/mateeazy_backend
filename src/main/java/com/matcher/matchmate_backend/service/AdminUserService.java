@@ -21,7 +21,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import com.matcher.matchmate_backend.dto.response.AdminUserActivity;
 
 @Service
 public class AdminUserService {
@@ -30,11 +34,15 @@ public class AdminUserService {
     private final NotificationPreferencesService preferencesService;
     private final StorageService storageService;
 
+    private final AdminUserActivityStore activityStore;
+
     public AdminUserService(
             AppUserRepository userRepository,
             NotificationPreferencesService preferencesService,
-            StorageService storageService
+            StorageService storageService,
+            AdminUserActivityStore activityStore
     ) {
+        this.activityStore = activityStore;
         this.userRepository = userRepository;
         this.preferencesService = preferencesService;
         this.storageService = storageService;
@@ -49,7 +57,20 @@ public class AdminUserService {
                 ? userRepository.searchByNameEmailOrPhone(search.trim(), pageable)
                 : userRepository.findAllByIsTeamFalse(pageable);
 
-        return PageResponse.of(result, this::toSummary);
+        Map<UUID, AdminUserActivity> activity =
+                activityStore.forUsers(result.getContent().stream().map(AppUser::getId).toList());
+        return PageResponse.of(result, u -> toSummary(u, activity.get(u.getId())));
+    }
+
+    /** Who is online now or was in the last [days] days, at most 500. */
+    public List<AdminUserSummaryResponse> active(int days) {
+        List<UUID> ids = activityStore.activeSince(Math.clamp(days, 1, 365), 500);
+        Map<UUID, AppUser> users = userRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(AppUser::getId, u -> u));
+        Map<UUID, AdminUserActivity> activity = activityStore.forUsers(ids);
+        return ids.stream().filter(users::containsKey)
+                .map(id -> toSummary(users.get(id), activity.get(id)))
+                .toList();
     }
 
     public AdminUserDetailResponse getById(UUID id) {
@@ -158,9 +179,10 @@ public class AdminUserService {
         }
     }
 
-    private AdminUserSummaryResponse toSummary(AppUser user) {
+    private AdminUserSummaryResponse toSummary(AppUser user, AdminUserActivity activity) {
         Integer age = user.getDateOfBirth() != null ? Period.between(user.getDateOfBirth(), LocalDate.now()).getYears() : null;
         return AdminUserSummaryResponse.builder()
+                .activity(activity)
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
@@ -182,6 +204,7 @@ public class AdminUserService {
     private AdminUserDetailResponse toDetail(AppUser user) {
         Integer age = user.getDateOfBirth() != null ? Period.between(user.getDateOfBirth(), LocalDate.now()).getYears() : null;
         return AdminUserDetailResponse.builder()
+                .activity(activityStore.forUsers(List.of(user.getId())).get(user.getId()))
                 .id(user.getId())
                 .primaryAuthProvider(user.getPrimaryAuthProvider())
                 .email(user.getEmail())

@@ -72,6 +72,13 @@ public class Message {
     @Column(name = "reply_to_sender_name", length = 100)
     private String replyToSenderName;
 
+    /** MateEazy Team messages only: where the message's button (and its push) opens. */
+    @Column(name = "action_route", length = 300)
+    private String actionRoute;
+
+    @Column(name = "action_label", length = 40)
+    private String actionLabel;
+
     @Column(name = "is_edited", nullable = false)
     @Builder.Default
     private Boolean isEdited = false;

@@ -13,6 +13,11 @@ public class AdminTeamMessageRequest {
     @NotBlank
     @Size(max = 2000)
     private String content;
+    /** Optional button: an in-app path ("/listings/new") or an https link, and its text. */
+    @Size(max = 300)
+    private String actionRoute;
+    @Size(max = 40)
+    private String actionLabel;
     private Boolean all;
     private List<UUID> userIds;
 }

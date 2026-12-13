@@ -32,6 +32,14 @@ public class AdminUserController {
         return ResponseEntity.ok(adminUserService.list(search, page, size));
     }
 
+    /** Users online now or seen within [days] days. */
+    @GetMapping("/active")
+    public ResponseEntity<java.util.List<AdminUserSummaryResponse>> active(
+            @RequestParam(defaultValue = "7") int days
+    ) {
+        return ResponseEntity.ok(adminUserService.active(days));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<AdminUserDetailResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(adminUserService.getById(id));

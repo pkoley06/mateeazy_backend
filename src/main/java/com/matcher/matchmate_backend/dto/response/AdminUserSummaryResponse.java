@@ -33,4 +33,5 @@ public class AdminUserSummaryResponse {
     private AccountStatus accountStatus;
     private Boolean onboardingCompleted;
     private OffsetDateTime createdAt;
+    private AdminUserActivity activity;
 }

@@ -32,6 +32,9 @@ public class MessageResponse {
     /** AUDIO only: loudness bars, one digit 0-9 each. */
     private String waveform;
     private MessageStatus status;
+    /** The button on a MateEazy Team message; both null on every other message. */
+    private String actionRoute;
+    private String actionLabel;
     private UUID replyToMessageId;
     private String replyToContent;
     private String replyToSenderName;

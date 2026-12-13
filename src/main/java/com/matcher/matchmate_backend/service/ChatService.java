@@ -364,7 +364,7 @@ public class ChatService {
         eventPublisher.publishEvent(new MessageSentEvent(
                 conversation.getId(), saved.getId(), senderId, recipientId,
                 trimmed, messageType, List.copyOf(attachments), audioDurationMs, audioWaveform, saved.getSentAt(), saved.getStatus(),
-                replyToMessageId, replyToContent, replyToSenderName));
+                replyToMessageId, replyToContent, replyToSenderName, null, null));
 
         return toMessageResponse(saved, List.of());
     }
@@ -374,7 +374,7 @@ public class ChatService {
      * first message). Staff-initiated, so it needs no request / accept step and ignores blocks.
      */
     @Transactional
-    public MessageResponse sendAsTeam(UUID userId, String content) {
+    public MessageResponse sendAsTeam(UUID userId, String content, String actionRoute, String actionLabel) {
         String trimmed = validateContent(content);
         AppUser team = userRepository.findByIsTeamTrue()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Team account missing"));
@@ -391,6 +391,8 @@ public class ChatService {
                 .content(trimmed)
                 .messageType(MessageType.TEXT)
                 .attachmentUrls(new ArrayList<>())
+                .actionRoute(actionRoute)
+                .actionLabel(actionLabel)
                 .status(online ? MessageStatus.DELIVERED : MessageStatus.SENT)
                 .deliveredAt(online ? now : null)
                 .isEdited(false)
@@ -405,7 +407,7 @@ public class ChatService {
         eventPublisher.publishEvent(new MessageSentEvent(
                 conversation.getId(), saved.getId(), team.getId(), userId,
                 trimmed, MessageType.TEXT, List.of(), null, null, saved.getSentAt(), saved.getStatus(),
-                null, null, null));
+                null, null, null, actionRoute, actionLabel));
         return toMessageResponse(saved, List.of());
     }
 
@@ -859,6 +861,8 @@ public class ChatService {
                 .durationMs(m.getMediaDurationMs())
                 .waveform(m.getWaveform())
                 .status(m.getStatus())
+                .actionRoute(Boolean.TRUE.equals(m.getIsDeleted()) ? null : m.getActionRoute())
+                .actionLabel(Boolean.TRUE.equals(m.getIsDeleted()) ? null : m.getActionLabel())
                 .replyToMessageId(m.getReplyToMessageId())
                 .replyToContent(m.getReplyToContent())
                 .replyToSenderName(m.getReplyToSenderName())

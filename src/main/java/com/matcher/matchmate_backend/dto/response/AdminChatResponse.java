@@ -50,6 +50,8 @@ public class AdminChatResponse {
         private OffsetDateTime sentAt;
         private Boolean isEdited;
         private Boolean isDeleted;
+        private String actionRoute;
+        private String actionLabel;
         /** What the message said before it was edited or deleted, oldest first. */
         private List<Revision> revisions;
     }

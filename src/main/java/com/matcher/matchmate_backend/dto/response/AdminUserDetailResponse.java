@@ -54,5 +54,6 @@ public class AdminUserDetailResponse {
     private NotificationPreferencesResponse notificationPreferences;
     private Boolean onboardingCompleted;
     private OffsetDateTime createdAt;
+    private AdminUserActivity activity;
     private OffsetDateTime updatedAt;
 }

@@ -160,6 +160,47 @@ class AdminChatIntegrationTest {
     }
 
     @Test
+    void teamMessageCanCarryAButtonAndBadDestinationsAreRefused() throws Exception {
+        String ids = "\"userIds\":[\"" + asha.getId() + "\"]";
+        mockMvc.perform(post("/api/v1/admin/chats/team").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"List your room\"," + ids
+                                + ",\"actionRoute\":\"/listings/new\",\"actionLabel\":\"Create room\"}"))
+                .andExpect(status().isOk());
+
+        var chat = chatService.listConversations(asha.getId()).get(0);
+        var message = chatService.getMessages(chat.getId(), asha.getId(),
+                org.springframework.data.domain.PageRequest.of(0, 1)).getContent().get(0);
+        assertThat(message.getActionRoute()).isEqualTo("/listings/new");
+        assertThat(message.getActionLabel()).isEqualTo("Create room");
+
+        mockMvc.perform(post("/api/v1/admin/chats/team").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"x\"," + ids + ",\"actionRoute\":\"javascript:alert(1)\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void activeUsersAreThoseSeenRecentlyWithTheirUsage() throws Exception {
+        asha.setLastSeenAt(java.time.OffsetDateTime.now().minusHours(2));
+        userRepository.save(asha);
+        ravi.setLastSeenAt(java.time.OffsetDateTime.now().minusDays(20));
+        userRepository.save(ravi);
+        Conversation chat = acceptedChat(asha, ravi);
+        chatService.sendMessage(chat.getId(), asha.getId(), "hi");
+
+        mockMvc.perform(get("/api/v1/admin/users/active").header("Authorization", auth).param("days", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].fullName").value("Asha Rao"))
+                .andExpect(jsonPath("$[0].activity.messagesSent").value(1))
+                .andExpect(jsonPath("$[0].activity.chats").value(1))
+                .andExpect(jsonPath("$[0].activity.pushEnabled").value(false));
+        mockMvc.perform(get("/api/v1/admin/users/active").header("Authorization", auth).param("days", "30"))
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
     void teamAccountIsNotListedAsAPersonOrBlockable() throws Exception {
         mockMvc.perform(get("/api/v1/admin/users").header("Authorization", auth))
                 .andExpect(jsonPath("$.totalElements").value(2));

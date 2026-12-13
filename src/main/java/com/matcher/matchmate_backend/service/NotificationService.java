@@ -480,7 +480,7 @@ public class NotificationService {
     @Async
     public void notifyRecipientOfChatMessage(
             AppUser recipient, UUID conversationId, UUID senderId, String senderName, String senderAvatarUrl,
-            UUID messageId, String messageText, OffsetDateTime sentAt
+            UUID messageId, String messageText, OffsetDateTime sentAt, String actionRoute
     ) {
         if (recipient == null) return;
         if (recipient.getFcmToken() == null || recipient.getFcmToken().isBlank()) return;
@@ -509,7 +509,8 @@ public class NotificationService {
             data.put("message_id", String.valueOf(messageId));
             data.put("message_text", trayText);
             data.put("sent_at", sentAt != null ? sentAt.toString() : OffsetDateTime.now().toString());
-            data.put("route", "/chat/" + conversationId);
+            // A Team message with a button opens where the button does; any other opens the chat.
+            data.put("route", actionRoute != null ? actionRoute : "/chat/" + conversationId);
             data.put("click_action", "FLUTTER_NOTIFICATION_CLICK");
 
             sendChatPush(recipient.getFcmToken(), title, body, data, String.valueOf(conversationId));

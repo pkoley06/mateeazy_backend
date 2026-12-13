@@ -25,7 +25,9 @@ public record MessageSentEvent(
         MessageStatus status,
         UUID replyToMessageId,
         String replyToContent,
-        String replyToSenderName
+        String replyToSenderName,
+        String actionRoute,
+        String actionLabel
 ) {
     /** What a notification / list preview shows for this message. */
     public String previewText() {

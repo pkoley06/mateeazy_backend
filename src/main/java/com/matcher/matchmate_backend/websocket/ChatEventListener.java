@@ -62,6 +62,8 @@ public class ChatEventListener {
                 .replyToMessageId(event.replyToMessageId())
                 .replyToContent(event.replyToContent())
                 .replyToSenderName(event.replyToSenderName())
+                .actionRoute(event.actionRoute())
+                .actionLabel(event.actionLabel())
                 .isEdited(false)
                 .isDeleted(false)
                 .reactions(java.util.List.of())
@@ -89,7 +91,8 @@ public class ChatEventListener {
         if (recipient != null && sender != null) {
             notificationService.notifyRecipientOfChatMessage(
                     recipient, event.conversationId(), event.senderId(), sender.getFullName(),
-                    sender.getAvatarUrl(), event.messageId(), event.previewText(), event.sentAt());
+                    sender.getAvatarUrl(), event.messageId(), event.previewText(), event.sentAt(),
+                    event.actionRoute());
         }
     }
 
