@@ -313,6 +313,26 @@ class DiscoveryFeedIntegrationTest {
     }
 
     @Test
+    void unpickedRadiusLooksFiftyKilometresOut() throws Exception {
+        // About 22 km north of the rooms: outside 10 km, inside 50 km.
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT + 0.2))
+                        .param("lng", String.valueOf(SEEKER_LNG))
+                        .param("radiusKm", "10"))
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        mockMvc.perform(get("/api/v1/discovery")
+                        .header("Authorization", "Bearer " + seekerToken)
+                        .param("lat", String.valueOf(SEEKER_LAT + 0.2))
+                        .param("lng", String.valueOf(SEEKER_LNG))
+                        .param("radiusKm", "10")
+                        .param("expandIfEmpty", "true"))
+                .andExpect(jsonPath("$.expanded").value(false))
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
     void unauthenticatedRequestIsRejected() throws Exception {
         mockMvc.perform(get("/api/v1/discovery"))
                 .andExpect(status().isUnauthorized());

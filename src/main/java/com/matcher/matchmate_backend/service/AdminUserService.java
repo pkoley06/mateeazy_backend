@@ -144,6 +144,17 @@ public class AdminUserService {
     @Transactional
     public AdminUserDetailResponse setActive(UUID id, boolean active) {
         AppUser user = findUser(id);
+        if (active) {
+            var status = user.getAccountStatus();
+            if (status == com.matcher.matchmate_backend.model.enums.auth.AccountStatus.PENDING_DELETION
+                    || status == com.matcher.matchmate_backend.model.enums.auth.AccountStatus.DELETED) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This account is being deleted; restore it from Deletions instead");
+            }
+            // Also undoes the owner's own "disable account".
+            user.setAccountStatus(com.matcher.matchmate_backend.model.enums.auth.AccountStatus.ACTIVE);
+            user.setDisabledAt(null);
+        }
         user.setIsActive(active);
         return toDetail(userRepository.save(user));
     }

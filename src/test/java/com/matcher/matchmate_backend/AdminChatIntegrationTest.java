@@ -201,6 +201,23 @@ class AdminChatIntegrationTest {
     }
 
     @Test
+    void adminCanEnableAnAccountItsOwnerDisabled() throws Exception {
+        asha.setIsActive(false);
+        asha.setAccountStatus(com.matcher.matchmate_backend.model.enums.auth.AccountStatus.DISABLED);
+        asha.setDisabledAt(java.time.OffsetDateTime.now());
+        userRepository.save(asha);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/v1/admin/users/{id}/active", asha.getId())
+                        .header("Authorization", auth)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"active\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isActive").value(true))
+                .andExpect(jsonPath("$.accountStatus").value("ACTIVE"));
+    }
+
+    @Test
     void teamAccountIsNotListedAsAPersonOrBlockable() throws Exception {
         mockMvc.perform(get("/api/v1/admin/users").header("Authorization", auth))
                 .andExpect(jsonPath("$.totalElements").value(2));

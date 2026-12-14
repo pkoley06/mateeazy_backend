@@ -89,7 +89,11 @@ public class DiscoveryService {
         AppUser seeker = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        int clampedRadiusKm = Math.clamp(radiusKm, MIN_RADIUS_KM, MAX_RADIUS_KM);
+        // expandIfEmpty means the viewer has not picked a radius, so look as wide as allowed.
+        // Installed apps still send their old 10 km default with it.
+        int clampedRadiusKm = expandIfEmpty
+                ? MAX_RADIUS_KM
+                : Math.clamp(radiusKm, MIN_RADIUS_KM, MAX_RADIUS_KM);
         int safePage = Math.max(0, page);
         int safeSize = Math.clamp(size, 1, 50);
         double radiusMeters = clampedRadiusKm * 1000.0;
