@@ -364,7 +364,7 @@ public class ChatService {
         eventPublisher.publishEvent(new MessageSentEvent(
                 conversation.getId(), saved.getId(), senderId, recipientId,
                 trimmed, messageType, List.copyOf(attachments), audioDurationMs, audioWaveform, saved.getSentAt(), saved.getStatus(),
-                replyToMessageId, replyToContent, replyToSenderName, null, null));
+                replyToMessageId, replyToContent, replyToSenderName, null, null, false));
 
         return toMessageResponse(saved, List.of());
     }
@@ -375,6 +375,12 @@ public class ChatService {
      */
     @Transactional
     public MessageResponse sendAsTeam(UUID userId, String content, String actionRoute, String actionLabel) {
+        return sendAsTeam(userId, content, actionRoute, actionLabel, false);
+    }
+
+    @Transactional
+    public MessageResponse sendAsTeam(UUID userId, String content, String actionRoute, String actionLabel,
+                                      boolean pushOpensChat) {
         String trimmed = validateContent(content);
         AppUser team = userRepository.findByIsTeamTrue()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Team account missing"));
@@ -407,7 +413,7 @@ public class ChatService {
         eventPublisher.publishEvent(new MessageSentEvent(
                 conversation.getId(), saved.getId(), team.getId(), userId,
                 trimmed, MessageType.TEXT, List.of(), null, null, saved.getSentAt(), saved.getStatus(),
-                null, null, null, actionRoute, actionLabel));
+                null, null, null, actionRoute, actionLabel, pushOpensChat));
         return toMessageResponse(saved, List.of());
     }
 

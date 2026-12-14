@@ -27,7 +27,9 @@ public record MessageSentEvent(
         String replyToContent,
         String replyToSenderName,
         String actionRoute,
-        String actionLabel
+        String actionLabel,
+        /** The push opens the chat even though the message carries a button. */
+        boolean pushOpensChat
 ) {
     /** What a notification / list preview shows for this message. */
     public String previewText() {

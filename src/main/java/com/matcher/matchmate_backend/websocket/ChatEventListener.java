@@ -92,7 +92,7 @@ public class ChatEventListener {
             notificationService.notifyRecipientOfChatMessage(
                     recipient, event.conversationId(), event.senderId(), sender.getFullName(),
                     sender.getAvatarUrl(), event.messageId(), event.previewText(), event.sentAt(),
-                    event.actionRoute());
+                    event.pushOpensChat() ? null : event.actionRoute());
         }
     }
 

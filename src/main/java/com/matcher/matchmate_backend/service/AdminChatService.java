@@ -102,7 +102,7 @@ public class AdminChatService {
     }
 
     /** Null when there is no button; rejects anything that is not an app path or an https link. */
-    private static String cleanRoute(String raw) {
+    static String cleanRoute(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String route = raw.trim();
         boolean appPath = route.startsWith("/") && !route.startsWith("//");

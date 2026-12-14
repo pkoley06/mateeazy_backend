@@ -217,6 +217,63 @@ class AdminChatIntegrationTest {
                 .andExpect(jsonPath("$.accountStatus").value("ACTIVE"));
     }
 
+    @Autowired
+    private com.matcher.matchmate_backend.service.WelcomeMessageService welcomeMessages;
+    @Autowired
+    private com.matcher.matchmate_backend.service.UserService userService;
+
+    @Test
+    void newUsersGetOneWelcomeFittingWhyTheyCame() {
+        // Accounts that finished sign-up before the feature are left alone.
+        org.assertj.core.api.Assertions.assertThat(welcomeMessages.dueUserIds()).isEmpty();
+
+        asha.setWelcomeDueAt(java.time.OffsetDateTime.now().minusMinutes(1));
+        userRepository.save(asha);
+        userService.updateRoomSeeker(asha.getId(), true, null,
+                com.matcher.matchmate_backend.model.enums.listing.RoomFinderGoal.MATE);
+        org.assertj.core.api.Assertions.assertThat(welcomeMessages.dueUserIds()).containsExactly(asha.getId());
+
+        welcomeMessages.send(asha.getId());
+        welcomeMessages.send(asha.getId());
+
+        var sent = messageRepository.findAll();
+        org.assertj.core.api.Assertions.assertThat(sent).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(sent.getFirst().getContent())
+                .startsWith("Welcome to MateEazy, Asha!").contains("flatmate");
+        org.assertj.core.api.Assertions.assertThat(sent.getFirst().getActionLabel()).isEqualTo("Find flatmates");
+        org.assertj.core.api.Assertions.assertThat(welcomeMessages.dueUserIds()).isEmpty();
+    }
+
+    @Test
+    void adminWordingIsWhatGetsSent() throws Exception {
+        String url = "/api/v1/admin/chats/welcome";
+        mockMvc.perform(get(url).header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[2].role").value("OTHER"))
+                .andExpect(jsonPath("$[2].actionRoute").value("/listings/new"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put(url + "/OTHER")
+                        .header("Authorization", auth)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Hi {name}, welcome\",\"actionRoute\":\"\",\"enabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Hi {name}, welcome"))
+                .andExpect(jsonPath("$.actionRoute").doesNotExist());
+
+        asha.setWelcomeDueAt(java.time.OffsetDateTime.now().minusMinutes(1));
+        userRepository.save(asha);
+        welcomeMessages.send(asha.getId());
+        var sent = messageRepository.findAll();
+        org.assertj.core.api.Assertions.assertThat(sent).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(sent.getFirst().getContent()).isEqualTo("Hi Asha, welcome");
+        templateRepository.deleteAll();
+    }
+
+    @Autowired
+    private com.matcher.matchmate_backend.repository.WelcomeTemplateRepository templateRepository;
+
     @Test
     void teamAccountIsNotListedAsAPersonOrBlockable() throws Exception {
         mockMvc.perform(get("/api/v1/admin/users").header("Authorization", auth))

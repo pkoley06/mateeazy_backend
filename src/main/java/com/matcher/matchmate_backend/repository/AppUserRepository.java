@@ -100,4 +100,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     void resetAllOnlineStatus();
 
     long countByCreatedAtAfter(OffsetDateTime after);
+
+    @Query("SELECT u.id FROM AppUser u WHERE u.welcomeDueAt <= :now")
+    java.util.List<UUID> findWelcomeDue(@org.springframework.data.repository.query.Param("now") OffsetDateTime now);
 }

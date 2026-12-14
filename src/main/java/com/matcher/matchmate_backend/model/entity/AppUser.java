@@ -156,6 +156,15 @@ public class AppUser {
     private com.matcher.matchmate_backend.model.enums.listing.RoomFinderGoal roomFinderGoal =
             com.matcher.matchmate_backend.model.enums.listing.RoomFinderGoal.ROOM;
 
+    /** When the Team's welcome message should go out; null once sent, or for older accounts. */
+    @Column(name = "welcome_due_at")
+    private OffsetDateTime welcomeDueAt;
+
+    /** What they said they came for, which picks the welcome text. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "welcome_role", length = 10)
+    private com.matcher.matchmate_backend.service.WelcomeMessage welcomeRole;
+
     /** When Room Finder Mode was last switched on; drives the "listed X ago" label. */
     @Column(name = "room_finder_since")
     @Builder.Default

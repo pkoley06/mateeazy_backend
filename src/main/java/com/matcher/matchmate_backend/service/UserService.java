@@ -53,6 +53,9 @@ public class UserService {
     private final StorageService storageService;
     private final AppBrandingRepository appBrandingRepository;
 
+    /** Long enough to answer "What brings you here?" after the profile step. */
+    private static final int WELCOME_DELAY_MINUTES = 3;
+
     public UserService(
             AppUserRepository userRepository,
             ListingRepository listingRepository,
@@ -84,6 +87,13 @@ public class UserService {
         }
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        // The answer to "What brings you here?", while the welcome is still to be sent. Only the
+        // room and flatmate answers carry a goal.
+        if (user.getWelcomeDueAt() != null) {
+            user.setWelcomeRole(roomFinderGoal == null
+                    ? WelcomeMessage.OTHER
+                    : WelcomeMessage.valueOf(roomFinderGoal.name()));
+        }
         boolean wasSeeker = Boolean.TRUE.equals(user.getIsLookingForRoom());
         if (isRoomSeeker != null) {
             user.setIsLookingForRoom(isRoomSeeker);
@@ -131,6 +141,10 @@ public class UserService {
         user.setOccupationCategory(request.getOccupationCategory());
         user.setOccupationTitle(request.getOccupationTitle());
         user.setBio(request.getBio());
+        // First time through sign-up: the Team welcome follows, after the role question.
+        if (!Boolean.TRUE.equals(user.getOnboardingCompleted())) {
+            user.setWelcomeDueAt(java.time.OffsetDateTime.now().plusMinutes(WELCOME_DELAY_MINUTES));
+        }
         user.setOnboardingCompleted(true);
 
         AppUser updated = userRepository.save(user);
