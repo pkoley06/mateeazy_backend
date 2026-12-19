@@ -22,7 +22,7 @@ import java.util.UUID;
  * {@code hostUserId} is that person's user id.
  */
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class DiscoveryCardResponse {
@@ -60,6 +60,9 @@ public class DiscoveryCardResponse {
      * own per card. Null for a Room Finder Mode card (nothing to like).
      */
     private Boolean likedByMe;
+    /** Room cards only: how many people liked the room and how many comments it has. */
+    private Integer likesCount;
+    private Integer commentsCount;
     /** When the listing was posted, or when the person started Room Finder Mode. */
     private java.time.OffsetDateTime createdAt;
     /** Room Finder cards only: ROOM (finding a room) or MATE (finding a flatmate). */

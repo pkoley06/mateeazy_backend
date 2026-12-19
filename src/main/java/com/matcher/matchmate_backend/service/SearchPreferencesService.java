@@ -51,6 +51,21 @@ public class SearchPreferencesService {
         userRepository.save(user);
     }
 
+    @Transactional
+    public void updateWebFcmToken(UUID userId, String token) {
+        userRepository.clearWebFcmTokenForOtherUsers(token, userId);
+        AppUser user = getUser(userId);
+        user.setWebFcmToken(token);
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public void clearWebFcmToken(UUID userId) {
+        AppUser user = getUser(userId);
+        user.setWebFcmToken(null);
+        userRepository.save(user);
+    }
+
     /** Called on sign-out so a push meant for this user never lands on the device after someone else signs in on it. */
     @Transactional
     public void clearFcmToken(UUID userId) {

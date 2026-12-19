@@ -299,6 +299,7 @@ public class UserService {
         user.setAccountStatus(AccountStatus.DISABLED);
         user.setDisabledAt(OffsetDateTime.now());
         user.setFcmToken(null);
+        user.setWebFcmToken(null);
         userRepository.save(user);
     }
 
@@ -326,6 +327,7 @@ public class UserService {
         user.setDeletionRequestedAt(now);
         user.setScheduledPurgeAt(now.plusDays(graceDays));
         user.setFcmToken(null);
+        user.setWebFcmToken(null);
         userRepository.save(user);
 
         List<Listing> userListings = listingRepository.findByHostUserId(userId);
