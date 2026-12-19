@@ -24,6 +24,10 @@ public interface ListingCommentRepository extends JpaRepository<ListingComment, 
 
     long countByListingId(UUID listingId);
 
+    /** {@code [listingId, count]} rows for a batch of rooms, so a feed page needs one query not N. */
+    @Query("SELECT c.listing.id, COUNT(c) FROM ListingComment c WHERE c.listing.id IN :listingIds GROUP BY c.listing.id")
+    List<Object[]> countByListingIds(@Param("listingIds") java.util.Collection<UUID> listingIds);
+
     /** Everyone who has commented on the room (distinct), for the "new comment in a thread you joined" fan-out. */
     @Query("SELECT DISTINCT c.user.id FROM ListingComment c WHERE c.listing.id = :listingId")
     List<UUID> findCommenterIds(@Param("listingId") UUID listingId);

@@ -21,6 +21,10 @@ public interface ListingLikeRepository extends JpaRepository<ListingLike, Listin
 
     long countByListingId(UUID listingId);
 
+    /** {@code [listingId, count]} rows for a batch of rooms, so a feed page needs one query not N. */
+    @Query("SELECT l.listingId, COUNT(l) FROM ListingLike l WHERE l.listingId IN :listingIds GROUP BY l.listingId")
+    List<Object[]> countByListingIds(@Param("listingIds") java.util.Collection<UUID> listingIds);
+
     /** Which of {@code listingIds} the user has liked - one query for a whole feed page. */
     @Query("SELECT l.listingId FROM ListingLike l WHERE l.userId = :userId AND l.listingId IN :listingIds")
     List<UUID> findLikedListingIds(@Param("userId") UUID userId, @Param("listingIds") List<UUID> listingIds);

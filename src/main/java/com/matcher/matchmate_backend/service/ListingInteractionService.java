@@ -134,7 +134,7 @@ public class ListingInteractionService {
     @Transactional
     public List<ListingResponse> getLikedListings(UUID userId) {
         List<Listing> listings = likeRepository.findLikedListingsByUserId(userId);
-        return listings.stream().map(listingService::toResponse).toList();
+        return listingService.withEngagement(listings.stream().map(listingService::toResponse).toList());
     }
 
     // ------------------------------------------------------------------ comments

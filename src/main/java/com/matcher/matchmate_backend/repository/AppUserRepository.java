@@ -90,6 +90,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     @Query("UPDATE AppUser u SET u.fcmToken = NULL WHERE u.fcmToken = :token AND u.id <> :excludeUserId")
     void clearFcmTokenForOtherUsers(@Param("token") String token, @Param("excludeUserId") UUID excludeUserId);
 
+    /** Same rule for the browser token: one browser profile, one account at a time. */
+    @Modifying
+    @Query("UPDATE AppUser u SET u.webFcmToken = NULL WHERE u.webFcmToken = :token AND u.id <> :excludeUserId")
+    void clearWebFcmTokenForOtherUsers(@Param("token") String token, @Param("excludeUserId") UUID excludeUserId);
+
     /**
      * Defensive startup reset: the in-memory {@code PresenceRegistry} always starts empty,
      * so no user is actually online right after a (re)deploy, but this persisted mirror may

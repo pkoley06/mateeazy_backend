@@ -38,19 +38,34 @@ public class ListingService {
     private final NotificationService notificationService;
     private final StorageService storageService;
     private final MatchingHeuristicEngine matchingEngine;
+    private final ListingEngagementCounts engagementCounts;
 
     public ListingService(
             ListingRepository listingRepository,
             AppUserRepository userRepository,
             NotificationService notificationService,
             StorageService storageService,
-            MatchingHeuristicEngine matchingEngine
+            MatchingHeuristicEngine matchingEngine,
+            ListingEngagementCounts engagementCounts
     ) {
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.storageService = storageService;
         this.matchingEngine = matchingEngine;
+        this.engagementCounts = engagementCounts;
+    }
+
+    /** Fills the like and comment totals of a page of rooms, in two queries. */
+    public List<ListingResponse> withEngagement(List<ListingResponse> responses) {
+        List<UUID> ids = responses.stream().map(ListingResponse::getId).toList();
+        var likes = engagementCounts.likes(ids);
+        var comments = engagementCounts.comments(ids);
+        responses.forEach(r -> {
+            r.setLikesCount(likes.getOrDefault(r.getId(), 0));
+            r.setCommentsCount(comments.getOrDefault(r.getId(), 0));
+        });
+        return responses;
     }
 
     @Transactional
@@ -181,13 +196,15 @@ public class ListingService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
         ListingResponse response = toResponse(listing);
+        withEngagement(List.of(response));
         if (listing.isMatchApplicable()) addCompatibility(response, viewerId, host);
         return response;
     }
 
     @Transactional
     public List<ListingResponse> getMine(UUID hostUserId) {
-        return listingRepository.findByHostUserId(hostUserId).stream().map(this::toResponse).toList();
+        return withEngagement(
+                listingRepository.findByHostUserId(hostUserId).stream().map(this::toResponse).toList());
     }
 
     /** Same score and tags as the Discover card, so a room opened any other way shows them too. */

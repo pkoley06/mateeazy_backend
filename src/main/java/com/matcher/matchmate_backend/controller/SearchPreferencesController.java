@@ -44,6 +44,24 @@ public class SearchPreferencesController {
         return ResponseEntity.noContent().build();
     }
 
+    /** The website registers its browser-push token here (separate from the phone's). */
+    @PostMapping("/web-fcm-token")
+    public ResponseEntity<Map<String, String>> updateWebFcmToken(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @Valid @RequestBody FcmTokenRequest request
+    ) {
+        searchPreferencesService.updateWebFcmToken(principal.getUserId(), request.getFcmToken());
+        return ResponseEntity.ok(Map.of("status", "SUCCESS"));
+    }
+
+    @DeleteMapping("/web-fcm-token")
+    public ResponseEntity<Void> clearWebFcmToken(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        searchPreferencesService.clearWebFcmToken(principal.getUserId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/search-preferences")
     public ResponseEntity<SearchPreferencesResponse> getSearchPreferences(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal

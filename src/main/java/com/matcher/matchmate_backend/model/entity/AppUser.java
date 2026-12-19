@@ -125,6 +125,10 @@ public class AppUser {
     @Column(name = "fcm_token", length = 512)
     private String fcmToken;
 
+    /** The website's browser-push token; separate so it never replaces the phone's. */
+    @Column(name = "web_fcm_token", length = 512)
+    private String webFcmToken;
+
     @Column(name = "target_search_location", columnDefinition = "geography(Point,4326)")
     private Point targetSearchLocation;
 

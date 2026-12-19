@@ -51,19 +51,22 @@ public class DiscoveryService {
     private final MatchingHeuristicEngine matchingEngine;
     private final UserBlockRepository blockRepository;
     private final ListingLikeRepository likeRepository;
+    private final ListingEngagementCounts engagementCounts;
 
     public DiscoveryService(
             ListingRepository listingRepository,
             AppUserRepository userRepository,
             MatchingHeuristicEngine matchingEngine,
             UserBlockRepository blockRepository,
-            ListingLikeRepository likeRepository
+            ListingLikeRepository likeRepository,
+            ListingEngagementCounts engagementCounts
     ) {
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
         this.matchingEngine = matchingEngine;
         this.blockRepository = blockRepository;
         this.likeRepository = likeRepository;
+        this.engagementCounts = engagementCounts;
     }
 
     public DiscoveryFeedResponse getFeed(
@@ -195,6 +198,8 @@ public class DiscoveryService {
         Set<UUID> likedListingIds = listingIds.isEmpty()
                 ? Set.of()
                 : new HashSet<>(likeRepository.findLikedListingIds(viewer.getId(), listingIds));
+        Map<UUID, Integer> likeCounts = engagementCounts.likes(listingIds);
+        Map<UUID, Integer> commentCounts = engagementCounts.comments(listingIds);
         Map<UUID, AppUser> seekerById = new HashMap<>();
         if (!seekerIds.isEmpty()) {
             for (AppUser user : userRepository.findAllById(seekerIds)) {
@@ -219,7 +224,11 @@ public class DiscoveryService {
                 Listing listing = listingById.get(row.getCandidateId());
                 if (listing == null) continue; // deleted between the two queries; skip rather than fail the request
                 if (!isVisible(listing.getHostUser(), blockedUserIds)) continue;
-                cards.add(listingCard(viewer, listing, distanceKm, likedListingIds.contains(listing.getId())));
+                cards.add(listingCard(viewer, listing, distanceKm, likedListingIds.contains(listing.getId()))
+                        .toBuilder()
+                        .likesCount(likeCounts.getOrDefault(listing.getId(), 0))
+                        .commentsCount(commentCounts.getOrDefault(listing.getId(), 0))
+                        .build());
             }
         }
         return cards;

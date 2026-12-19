@@ -9,6 +9,8 @@ import com.google.firebase.messaging.ApsAlert;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.Notification;
+import com.google.firebase.messaging.WebpushConfig;
+import com.google.firebase.messaging.WebpushFcmOptions;
 import com.matcher.matchmate_backend.model.entity.AppUser;
 import com.matcher.matchmate_backend.model.entity.Listing;
 import com.matcher.matchmate_backend.model.entity.UserNotificationPreferences;
@@ -92,6 +94,7 @@ public class NotificationService {
         } catch (Exception e) {
             log.debug("[WebSocket] Could not push notification to user #{}: {}", recipient.getId(), e.getMessage());
         }
+        sendWebPush(recipient.getWebFcmToken(), title, body, data);
         if (recipient.getFcmToken() == null || recipient.getFcmToken().isBlank()) return;
         sendPush(recipient.getFcmToken(), title, body, data);
     }
@@ -483,7 +486,7 @@ public class NotificationService {
             UUID messageId, String messageText, OffsetDateTime sentAt, String actionRoute
     ) {
         if (recipient == null) return;
-        if (recipient.getFcmToken() == null || recipient.getFcmToken().isBlank()) return;
+        if (isBlank(recipient.getFcmToken()) && isBlank(recipient.getWebFcmToken())) return;
         if (!preferencesService.allows(recipient.getId(), UserNotificationPreferences::getNotifyMessages)) {
             log.debug("[FCM] User #{} muted messages; skipping chat push", recipient.getId());
             return;
@@ -514,6 +517,7 @@ public class NotificationService {
             data.put("click_action", "FLUTTER_NOTIFICATION_CLICK");
 
             sendChatPush(recipient.getFcmToken(), title, body, data, String.valueOf(conversationId));
+            sendWebPush(recipient.getWebFcmToken(), title, body, data);
         } catch (Exception e) {
             log.error("[FCM] Error notifying user #{} about a chat message in conversation #{}: {}",
                     recipient.getId(), conversationId, e.getMessage());
@@ -568,6 +572,7 @@ public class NotificationService {
             }
 
             sendChatPush(recipient.getFcmToken(), title, body, data, String.valueOf(conversationId));
+            sendWebPush(recipient.getWebFcmToken(), title, body, data);
         } catch (Exception e) {
             log.error("[FCM] Error notifying user #{} about a reaction in conversation #{}: {}",
                     recipient.getId(), conversationId, e.getMessage());
@@ -610,6 +615,38 @@ public class NotificationService {
             log.info("[FCM] Successfully queued chat push to token {} from '{}'", fcmToken, title);
         } catch (Exception e) {
             log.warn("[FCM] Failed to dispatch chat push: {}", e.getMessage());
+        }
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    /**
+     * Browser push for the website (a notification the browser draws itself while no tab is
+     * focused). Clicking it opens {@code route} on mateeazy.in. Separate from the phone token so
+     * both can be signed in at once.
+     */
+    @Async
+    public void sendWebPush(String webToken, String title, String body, Map<String, String> data) {
+        if (isBlank(webToken)) return;
+        if (FirebaseApp.getApps().isEmpty()) {
+            log.info("[FCM] (Mock web) To: {} | Title: {} | Body: {}", webToken, title, body);
+            return;
+        }
+        try {
+            String route = data != null ? data.get("route") : null;
+            String link = "https://mateeazy.in" + (route != null && route.startsWith("/") ? route : "/notifications");
+            Message.Builder builder = Message.builder()
+                    .setToken(webToken)
+                    .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+                    .setWebpushConfig(WebpushConfig.builder()
+                            .setFcmOptions(WebpushFcmOptions.withLink(link))
+                            .build());
+            if (data != null && !data.isEmpty()) builder.putAllData(data);
+            FirebaseMessaging.getInstance().sendAsync(builder.build());
+        } catch (Exception e) {
+            log.warn("[FCM] Failed to dispatch web push: {}", e.getMessage());
         }
     }
 

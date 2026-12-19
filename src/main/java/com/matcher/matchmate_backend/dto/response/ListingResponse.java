@@ -59,6 +59,10 @@ public class ListingResponse {
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 
+    /** Totals shown on the room card. Filled by the list and detail endpoints, 0 otherwise. */
+    private Integer likesCount;
+    private Integer commentsCount;
+
     // Host metadata, so Room Details can render the host card without
     // depending on a Discover card being passed through navigation.
     private String hostName;

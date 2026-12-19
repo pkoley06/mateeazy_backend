@@ -159,6 +159,7 @@ public class AdminAnnouncementService {
                 if (user.getFcmToken() != null && !user.getFcmToken().isBlank()) {
                     notificationService.sendPush(user.getFcmToken(), title, body, data);
                 }
+                notificationService.sendWebPush(user.getWebFcmToken(), title, body, data);
             } catch (Exception e) {
                 log.warn("[Broadcast] Failed delivering announcement to user {}: {}", user.getId(), e.getMessage());
             }
