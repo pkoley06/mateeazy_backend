@@ -47,6 +47,26 @@ public class SharePageController {
         return page(SharePreview.Kind.POST, id, previews::post);
     }
 
+    @GetMapping(value = "/api/room/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SharePreview> roomPreviewJson(@PathVariable String id) {
+        return previewJson(id, previews::room);
+    }
+
+    @GetMapping(value = "/api/post/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SharePreview> postPreviewJson(@PathVariable String id) {
+        return previewJson(id, previews::post);
+    }
+
+    private ResponseEntity<SharePreview> previewJson(
+            String rawId, Function<UUID, Optional<SharePreview>> lookup) {
+        Optional<SharePreview> preview = parse(rawId).flatMap(lookup);
+        return preview
+                .map(p -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                        .body(p))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     private ResponseEntity<String> page(
             SharePreview.Kind kind, String rawId, Function<UUID, Optional<SharePreview>> lookup) {
         Optional<SharePreview> preview = parse(rawId).flatMap(lookup);

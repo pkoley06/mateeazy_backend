@@ -12,11 +12,11 @@ JWT secret and photo bucket, so nothing crosses between them.
                            +----------------------------------------------------------+
                            |                         OCI VM                           |
   api.mateeazy.in    ----> | nginx :443 --> 127.0.0.1:8080  matchmate-backend         |
-  (Play production app)    |                     +--> PostgreSQL: mateeazy_db  (fresh) |
+  (Play production app)    |                     +--> PostgreSQL: mateeazy_prod (fresh) |
                            |                     +--> bucket: mateeazy-bucket-prod     |
                            |                                                          |
   staging-api.mateeazy.in  | nginx :443 --> 127.0.0.1:8081  mateeazy-backend-staging  |
-  (dev-test builds)  ----> |                     +--> PostgreSQL: mateeazy_staging     |
+  (dev builds)  ---------> |                     +--> PostgreSQL: mateeazy_staging     |
                            |                     +--> bucket: matchmate-bucket         |
                            +----------------------------------------------------------+
 ```
@@ -25,14 +25,14 @@ JWT secret and photo bucket, so nothing crosses between them.
 |---|---|---|
 | Domain | `api.mateeazy.in` | `staging-api.mateeazy.in` |
 | Port (loopback) | `8080` | `8081` |
-| Database | `mateeazy_db` (fresh, created in Part 2) | `mateeazy_staging` (copy of the closed-testing data) |
+| Database | `mateeazy_prod` (fresh, created in Part 2) | `mateeazy_staging` (copy of the closed-testing data) |
 | Photo bucket | `mateeazy-bucket-prod` (Standard, public, no listing) | `matchmate-bucket` (testers' photos) |
 | Env file | `/etc/matchmate-backend.env` | `/etc/mateeazy-backend-staging.env` |
 | Compose dir | `/opt/matchmate-backend` | `/opt/mateeazy-backend-staging` |
 | Container / journald tag | `matchmate-backend` | `mateeazy-backend-staging` |
 | nginx site | `matchmate-backend` | `mateeazy-backend-staging` |
 | Deploys | GitHub Actions (unchanged) | manual (Part 3) |
-| Flutter env | `env/prod.json` | `env/dev-test.json` |
+| Flutter env | `env/prod.json` | `env/dev.json` |
 | Admin panel env | `env/oci.json` | `env/staging.json` |
 
 The old closed-testing database `matchmate_db` is kept untouched after the
@@ -50,7 +50,7 @@ CI and nobody using the app ever sees them.
 | Part | What | Status |
 |---|---|---|
 | 1 | Staging backend, DNS, HTTPS, app env files | **Done 2026-11-18** |
-| 2 | Switch production to the fresh database + bucket | **To do — after Google approves production access, right before rollout** |
+| 2 | Switch production to the fresh database + bucket | **Done 2026-11-21** (`mateeazy_prod`; nightly backup — DEPLOY-RUNBOOK Step F — still to be installed) |
 | 3 | Day-to-day staging operations | reference |
 | 4 | Cleanup | later |
 
@@ -202,8 +202,8 @@ curl -s https://staging-api.mateeazy.in/health; echo    # {"status":"UP"}
 
 ### 7. Apps
 
-- `matchmate_flutter/env/dev-test.json` → `"API_BASE_URL": "https://staging-api.mateeazy.in"`
-  (VS Code launch config **"matchmate_flutter (dev-test)"** uses it).
+- `matchmate_flutter/env/dev.json` → `"API_BASE_URL": "https://staging-api.mateeazy.in"`
+  (all VS Code "matchmate_flutter (dev…)" launch configs use it).
   `env/prod.json` stays on `https://api.mateeazy.in`.
 - `matchmate_admin/env/staging.json` → same URL; run the admin panel with
   `--dart-define-from-file=env/staging.json` to manage staging. Its admin
@@ -258,8 +258,8 @@ sudo cp -p /etc/matchmate-backend.env /etc/matchmate-backend.env.before-launch
 ### 3. Create the fresh production database
 
 ```bash
-sudo -u postgres psql -c "CREATE DATABASE mateeazy_db OWNER dev_user;"
-sudo -u postgres psql -d mateeazy_db -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+sudo -u postgres psql -c "CREATE DATABASE mateeazy_prod OWNER dev_user;"
+sudo -u postgres psql -d mateeazy_prod -c "CREATE EXTENSION IF NOT EXISTS postgis;"
 ```
 
 ### 4. Point production at it — new database, new bucket, new JWT secret
@@ -269,8 +269,8 @@ The JWT secret is rotated because the old one was once printed on screen
 
 ```bash
 sudo sed -i \
-  -e 's|^DB_NAME=.*|DB_NAME=mateeazy_db|' \
-  -e 's|^DB_URL=.*|DB_URL=jdbc:postgresql://127.0.0.1:5432/mateeazy_db|' \
+  -e 's|^DB_NAME=.*|DB_NAME=mateeazy_prod|' \
+  -e 's|^DB_URL=.*|DB_URL=jdbc:postgresql://127.0.0.1:5432/mateeazy_prod|' \
   -e 's|^STORAGE_BUCKET=.*|STORAGE_BUCKET=mateeazy-bucket-prod|' \
   -e 's|^STORAGE_PUBLIC_BASE_URL=.*|STORAGE_PUBLIC_BASE_URL=https://objectstorage.ap-mumbai-1.oraclecloud.com/n/bmlk46grfoot/b/mateeazy-bucket-prod/o|' \
   /etc/matchmate-backend.env
@@ -291,7 +291,7 @@ sudo journalctl -t matchmate-backend -n 120 --no-pager | grep -iE "flyway|migrat
 curl -fsS http://127.0.0.1:8080/health; echo
 ```
 
-Expect: Flyway applies all migrations to `mateeazy_db`,
+Expect: Flyway applies all migrations to `mateeazy_prod`,
 `S3StorageService initialized (bucket=mateeazy-bucket-prod …)`, and
 `{"status":"UP"}`. The admin login is re-created from `ADMIN_SEED_USERNAME` /
 `ADMIN_SEED_PASSWORD` because the admin table is empty.
@@ -303,7 +303,7 @@ Maps key, `latestBuildNumber` unset):
 
 ```bash
 sudo -u postgres pg_dump --data-only --table=app_branding matchmate_db > /tmp/branding.sql
-sudo -u postgres psql -d mateeazy_db -v ON_ERROR_STOP=1 -c "TRUNCATE app_branding;" -f /tmp/branding.sql
+sudo -u postgres psql -d mateeazy_prod -v ON_ERROR_STOP=1 -c "TRUNCATE app_branding;" -f /tmp/branding.sql
 rm /tmp/branding.sql
 
 cd /opt/matchmate-backend && sudo docker compose restart app
@@ -318,7 +318,7 @@ cd /opt/matchmate-backend && sudo docker compose restart app
 ### 7. Verify
 
 ```bash
-sudo -u postgres psql -d mateeazy_db -c "SELECT count(*) AS users FROM app_users;"   # 0
+sudo -u postgres psql -d mateeazy_prod -c "SELECT count(*) AS users FROM app_users;"   # 0
 curl -s https://api.mateeazy.in/api/v1/app/version; echo
 curl -s https://staging-api.mateeazy.in/health; echo                               # staging unaffected
 ```
@@ -335,13 +335,14 @@ curl -s https://staging-api.mateeazy.in/health; echo                            
 sudo cp -p /etc/matchmate-backend.env.before-launch /etc/matchmate-backend.env
 cd /opt/matchmate-backend && sudo docker compose up -d --force-recreate app
 # optional, to retry from scratch later:
-sudo -u postgres psql -c "DROP DATABASE mateeazy_db;"
+sudo -u postgres psql -c "DROP DATABASE mateeazy_prod;"
 ```
 
 ### After the switch
 
-- Point the nightly backup (`DEPLOY-RUNBOOK.md` Step F) at **`mateeazy_db`**
-  (`DB_NAME="mateeazy_db"` in the script) — it was written for `matchmate_db`.
+- Install the nightly backup (`DEPLOY-RUNBOOK.md` Step F, needs `sudo apt-get
+  install -y zstd`). It had never been installed before the switch; it now
+  backs up **`mateeazy_prod`** (`DB_NAME="mateeazy_prod"` in the script).
 - Delete `/etc/matchmate-backend.env.before-launch` once production has run
   fine for a few days (it holds the old secrets).
 
@@ -421,7 +422,7 @@ sudo rm /etc/mateeazy-backend-staging.env
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Production won't start after Part 2, Flyway error about `postgis` | Extension not created | Part 2 step 3, second command |
-| `permission denied for schema public` | New DB/schema not owned by the app user | as postgres: `ALTER DATABASE mateeazy_db OWNER TO dev_user;` and in `mateeazy_db`: `ALTER SCHEMA public OWNER TO dev_user;` |
+| `permission denied for schema public` | New DB/schema not owned by the app user | as postgres: `ALTER DATABASE mateeazy_prod OWNER TO dev_user;` and in `mateeazy_prod`: `ALTER SCHEMA public OWNER TO dev_user;` |
 | Production still shows the old data after Part 2 | Container restarted, not recreated — old env still loaded | `sudo docker compose up -d --force-recreate app` |
 | App shows the default logo / community on | Branding not copied | Part 2 step 6 |
 | New photos fail to upload in production | Bucket name/URL typo, or bucket not in the same compartment as the keys | check `STORAGE_*`, OCI bucket details |
