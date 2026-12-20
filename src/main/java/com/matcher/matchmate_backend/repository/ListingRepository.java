@@ -18,6 +18,11 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
     /** The newest room a host still has open - the one a chat with them is about. */
     Optional<Listing> findFirstByHostUserIdAndIsAvailableTrueOrderByCreatedAtDesc(UUID hostUserId);
     List<Listing> findByIsAvailableTrue();
+
+    /** Open rooms whose move-in date has passed and whose host has not been told yet. */
+    @Query("SELECT l FROM Listing l JOIN FETCH l.hostUser WHERE l.isAvailable = true "
+            + "AND l.moveInDate < :today AND l.moveInExpiredNotifiedAt IS NULL")
+    List<Listing> findMoveInExpiredNotNotified(@Param("today") java.time.LocalDate today);
     long countByIsAvailableTrue();
     List<Listing> findTop5ByOrderByCreatedAtDesc();
 

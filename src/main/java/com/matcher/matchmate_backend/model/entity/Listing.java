@@ -83,6 +83,10 @@ public class Listing {
     @Column(name = "move_in_date")
     private LocalDate moveInDate;
 
+    /** When the host was reminded that the move-in date had passed; cleared when the date changes. */
+    @Column(name = "move_in_expired_notified_at")
+    private OffsetDateTime moveInExpiredNotifiedAt;
+
     @Column(name = "amenities", columnDefinition = "text[]")
     @Builder.Default
     private List<String> amenities = new ArrayList<>();

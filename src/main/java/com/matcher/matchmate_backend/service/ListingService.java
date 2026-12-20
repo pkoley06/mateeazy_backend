@@ -156,7 +156,10 @@ public class ListingService {
                     .toList();
             listing.setPhotoUrls(new ArrayList<>(request.getPhotoUrls()));
         }
-        if (request.getMoveInDate() != null) listing.setMoveInDate(request.getMoveInDate());
+        if (request.getMoveInDate() != null) {
+            if (!request.getMoveInDate().equals(listing.getMoveInDate())) listing.setMoveInExpiredNotifiedAt(null);
+            listing.setMoveInDate(request.getMoveInDate());
+        }
         if (request.getAmenities() != null) listing.setAmenities(new ArrayList<>(request.getAmenities()));
         if (request.getHouseRules() != null) listing.setHouseRules(new ArrayList<>(request.getHouseRules()));
         if (request.getGenderPreference() != null) {
