@@ -197,10 +197,17 @@ public class NotificationService {
     }
 
     /**
+     * How far the "room listed" and "someone needs a room" alerts reach. For now everyone gets
+     * the same wide radius, whatever they saved as their alert radius, so people hear about
+     * more while listings are still few.
+     */
+    static final double ALERT_RADIUS_KM = 50.0;
+
+    /**
      * Triggered when a new room is listed (either by a user or admin).
-     * Finds all room seekers whose search radius covers the new listing's location and
-     * who have "Rooms listed nearby" switched on, calculates the compatibility match
-     * percentage, and notifies them.
+     * Finds all room seekers within {@link #ALERT_RADIUS_KM} of the new listing who have
+     * "Rooms listed nearby" switched on, calculates the compatibility match percentage, and
+     * notifies them.
      */
     @Async
     public void notifyMatchingSeekersForNewListing(Listing listing) {
@@ -213,7 +220,8 @@ public class NotificationService {
             List<AppUser> matchingSeekers = userRepository.findMatchingSeekersForListing(
                     listing.getLocation(),
                     listing.getHostUser().getId(),
-                    genderPreference
+                    genderPreference,
+                    ALERT_RADIUS_KM * 1000.0
             );
 
             log.info("[FCM] Found {} matching seekers within radius for listing #{}", matchingSeekers.size(), listing.getId());
@@ -234,7 +242,7 @@ public class NotificationService {
                         ? "🏠 New Room Match! (" + matchPercent + "% Match)"
                         : "🏠 New room near you";
                 String body = listing.getHostUser().getFullName() + " listed a " + roomTypeStr
-                        + " in " + listing.getLocalityName() + " within your search radius.";
+                        + " in " + listing.getLocalityName() + ", near your search area.";
 
                 Map<String, String> data = new HashMap<>();
                 data.put("type", "ROOM_LISTING_MATCH");
@@ -404,28 +412,26 @@ public class NotificationService {
     }
 
     /**
-     * Triggered when a room finder updates their target location / search radius.
-     * Finds active listings within that radius whose hosts have "Room seekers nearby"
-     * switched on, calculates the compatibility match percentage, and notifies them.
+     * Triggered when a room finder switches the mode on or saves their search area.
+     * Finds active listings within {@link #ALERT_RADIUS_KM} of it whose hosts have "Room
+     * seekers nearby" switched on, calculates the compatibility match percentage, and
+     * notifies them.
      */
     @Async
     public void notifyHostsForNewSeeker(AppUser seeker) {
         if (seeker == null || seeker.getTargetSearchLocation() == null) return;
 
         try {
-            double radiusKm = seeker.getSearchRadiusKm() != null ? seeker.getSearchRadiusKm() : 10.0;
-            double radiusMeters = radiusKm * 1000.0;
-
             List<Listing> nearbyListings = listingRepository.findActiveListingsWithinRadius(
                     seeker.getTargetSearchLocation(),
-                    radiusMeters,
+                    ALERT_RADIUS_KM * 1000.0,
                     seeker.getId(),
                     com.matcher.matchmate_backend.model.enums.listing.GenderPreference
                             .sqlFilterValue(seeker.effectiveRoomFinderGender())
             );
 
-            log.info("[FCM] Found {} active listings for seeker #{} search radius ({} km)",
-                    nearbyListings.size(), seeker.getId(), radiusKm);
+            log.info("[FCM] Found {} active listings within {} km of seeker #{}",
+                    nearbyListings.size(), ALERT_RADIUS_KM, seeker.getId());
 
             for (Listing listing : nearbyListings) {
                 AppUser host = listing.getHostUser();

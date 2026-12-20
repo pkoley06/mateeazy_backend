@@ -3,13 +3,13 @@ set -euo pipefail
 
 # ==============================================================================
 # Nightly PostgreSQL Backup with zstd Compression
-# Database: matchmate_db
+# Database: mateeazy_prod
 # Retention: 7 daily backups, 4 weekly backups
 # Executed via the 'postgres' user's crontab:
 #   0 2 * * * /usr/local/bin/backup-matchmate-db.sh >> /var/log/postgresql/backup.log 2>&1
 # ==============================================================================
 
-DB_NAME="matchmate_db"
+DB_NAME="mateeazy_prod"
 BACKUP_BASE="/var/backups/postgresql"
 DAILY_DIR="${BACKUP_BASE}/daily"
 WEEKLY_DIR="${BACKUP_BASE}/weekly"

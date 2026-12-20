@@ -485,7 +485,7 @@ The API is served over HTTPS at **`https://api.mateeazy.in`** (the mobile app an
    #!/usr/bin/env bash
    set -euo pipefail
 
-   DB_NAME="matchmate_db"
+   DB_NAME="mateeazy_prod"
    BACKUP_BASE="/var/backups/postgresql"
    DAILY_DIR="${BACKUP_BASE}/daily"
    WEEKLY_DIR="${BACKUP_BASE}/weekly"

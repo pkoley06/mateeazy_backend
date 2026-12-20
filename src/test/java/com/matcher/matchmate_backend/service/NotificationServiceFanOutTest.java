@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.Point;
 import org.mockito.ArgumentCaptor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
@@ -165,6 +166,20 @@ class NotificationServiceFanOutTest {
         service.notifyHostsForNewSeeker(seeker);
 
         verify(inboxService, never()).record(any(), anyString(), anyString(), anyString(), anyMap());
+    }
+
+    @Test
+    void bothNearbyAlertsReachFiftyKilometresWhateverRadiusWasSaved() {
+        AppUser seeker = seekerNear(nearbyRoom(null));
+        seeker.setSearchRadiusKm(5.0);
+        Point point = seeker.getTargetSearchLocation();
+        Listing listing = Listing.builder().id(UUID.randomUUID()).hostUser(host).location(point).build();
+
+        service.notifyHostsForNewSeeker(seeker);
+        service.notifyMatchingSeekersForNewListing(listing);
+
+        verify(listingRepository).findActiveListingsWithinRadius(eq(point), eq(50_000.0), any(), any());
+        verify(userRepository).findMatchingSeekersForListing(eq(point), eq(host.getId()), eq("ALL"), eq(50_000.0));
     }
 
     private Listing nearbyRoom(HostResidency residency) {

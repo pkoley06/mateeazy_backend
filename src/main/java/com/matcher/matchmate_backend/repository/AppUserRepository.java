@@ -61,13 +61,14 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
           AND ST_DWithin(
                 COALESCE(u.target_search_location, u.last_known_location),
                 :listingLocation,
-                COALESCE(u.search_radius_km, 10.0) * 1000.0
+                :radiusMeters
           )
         """, nativeQuery = true)
     List<AppUser> findMatchingSeekersForListing(
         @Param("listingLocation") Point listingLocation,
         @Param("hostUserId") UUID hostUserId,
-        @Param("genderPreference") String genderPreference
+        @Param("genderPreference") String genderPreference,
+        @Param("radiusMeters") double radiusMeters
     );
 
     long countByIsActiveTrue();
