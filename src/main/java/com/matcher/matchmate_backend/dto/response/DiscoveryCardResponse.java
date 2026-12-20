@@ -55,6 +55,8 @@ public class DiscoveryCardResponse {
     private Integer matchPercentage;
     private List<String> compatibilityHighlights;
     private List<String> photoUrls;
+    /** Walkthrough clips, shown after the photos in the card's carousel. Empty for people cards. */
+    private List<String> videoUrls;
     /**
      * Whether the viewer has liked this listing, so the feed's heart needs no request of its
      * own per card. Null for a Room Finder Mode card (nothing to like).

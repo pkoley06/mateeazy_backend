@@ -262,6 +262,7 @@ public class DiscoveryService {
                 .genderPreference(listing.getGenderPreference())
                 .distanceKm(distanceKm)
                 .photoUrls(listing.getPhotoUrls())
+                .videoUrls(listing.getVideoUrls())
                 .likedByMe(likedByMe)
                 .createdAt(listing.getCreatedAt())
                 .build();
