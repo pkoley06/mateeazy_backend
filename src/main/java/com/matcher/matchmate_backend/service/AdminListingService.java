@@ -199,6 +199,7 @@ public class AdminListingService {
                 .genderPreference(listing.getGenderPreference())
                 .isAvailable(listing.getIsAvailable())
                 .photoUrls(listing.getPhotoUrls())
+                .videoUrls(listing.getVideoUrls() != null ? listing.getVideoUrls() : new ArrayList<>())
                 .createdAt(listing.getCreatedAt())
                 .build();
     }
@@ -224,6 +225,7 @@ public class AdminListingService {
                 .postalCode(listing.getPostalCode())
                 .description(listing.getDescription())
                 .photoUrls(listing.getPhotoUrls())
+                .videoUrls(listing.getVideoUrls() != null ? listing.getVideoUrls() : new ArrayList<>())
                 .moveInDate(listing.getMoveInDate())
                 .amenities(listing.getAmenities())
                 .houseRules(listing.getHouseRules() != null ? listing.getHouseRules() : new ArrayList<>())

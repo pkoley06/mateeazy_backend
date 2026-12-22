@@ -36,5 +36,6 @@ public class AdminListingSummaryResponse {
     private GenderPreference genderPreference;
     private Boolean isAvailable;
     private List<String> photoUrls;
+    private List<String> videoUrls;
     private OffsetDateTime createdAt;
 }

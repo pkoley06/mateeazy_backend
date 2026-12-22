@@ -38,6 +38,7 @@ public class AdminListingDetailResponse {
     private String postalCode;
     private String description;
     private List<String> photoUrls;
+    private List<String> videoUrls;
     private LocalDate moveInDate;
     private List<String> amenities;
     private List<String> houseRules;
