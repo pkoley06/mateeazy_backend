@@ -27,6 +27,7 @@ public class CommunityPostResponse {
     private String city;
     private Double distanceKm;
     private List<String> imageUrls;
+    private List<String> videoUrls;
     private Integer likesCount;
     private Integer commentsCount;
     private Boolean isLikedByMe;

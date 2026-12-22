@@ -171,6 +171,7 @@ public class UserStatusService {
                 .authorName(status.getUser().getFullName())
                 .authorAvatarUrl(status.getUser().getAvatarUrl())
                 .mediaUrl(status.getMediaUrl())
+                .mediaType(mediaTypeOf(status.getMediaUrl()))
                 .caption(status.getCaption())
                 .backgroundColor(status.getBackgroundColor())
                 .createdAt(status.getCreatedAt())
@@ -179,5 +180,14 @@ public class UserStatusService {
                 .isViewedByMe(isViewedByMe)
                 .isSelf(isSelf)
                 .build();
+    }
+
+    /** Stories keep one media url; a clip is told apart from a picture by its extension. */
+    static String mediaTypeOf(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        String path = url.contains("?") ? url.substring(0, url.indexOf('?')) : url;
+        return path.toLowerCase().endsWith(".mp4") ? "VIDEO" : "IMAGE";
     }
 }

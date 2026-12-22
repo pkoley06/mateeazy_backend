@@ -173,6 +173,7 @@ public class CommunityPostService {
                 .localityName(request.getLocalityName().trim())
                 .city(request.getCity().trim())
                 .imageUrls(request.getImageUrls() != null ? request.getImageUrls() : new ArrayList<>())
+                .videoUrls(request.getVideoUrls() != null ? request.getVideoUrls() : new ArrayList<>())
                 .likesCount(0)
                 .commentsCount(0)
                 .isPinned(false)
@@ -201,6 +202,9 @@ public class CommunityPostService {
         post.setContent(request.getContent().trim());
         if (request.getImageUrls() != null) {
             post.setImageUrls(request.getImageUrls());
+        }
+        if (request.getVideoUrls() != null) {
+            post.setVideoUrls(request.getVideoUrls());
         }
 
         if (request.getTaggedListingId() != null) {
@@ -415,6 +419,7 @@ public class CommunityPostService {
                 .city(post.getCity())
                 .distanceKm(distanceKm)
                 .imageUrls(post.getImageUrls())
+                .videoUrls(post.getVideoUrls() != null ? post.getVideoUrls() : new ArrayList<>())
                 .likesCount(post.getLikesCount())
                 .commentsCount(post.getCommentsCount())
                 .isLikedByMe(isLikedByMe)
