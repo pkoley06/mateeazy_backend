@@ -23,7 +23,17 @@ public interface UserRatingRepository extends JpaRepository<UserRating, UUID>, J
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
             INSERT INTO user_ratings (id, conversation_id, rater_id, ratee_id, listing_id, score, comment, created_at, updated_at)
-            VALUES (gen_random_uuid(), :conversationId, :raterId, :rateeId, :listingId, :score, :comment, now(), now())
+            VALUES (
+                gen_random_uuid(),
+                CAST(:conversationId AS uuid),
+                CAST(:raterId AS uuid),
+                CAST(:rateeId AS uuid),
+                CAST(:listingId AS uuid),
+                CAST(:score AS smallint),
+                CAST(:comment AS text),
+                now(),
+                now()
+            )
             ON CONFLICT (conversation_id, rater_id, ratee_id)
             DO UPDATE SET
                 score = EXCLUDED.score,
