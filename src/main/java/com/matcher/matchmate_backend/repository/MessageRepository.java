@@ -16,6 +16,10 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     boolean existsByConversationId(UUID conversationId);
 
+    long countByConversationIdAndSenderIdAndIsDeletedFalse(UUID conversationId, UUID senderId);
+
+    java.util.Optional<Message> findTopByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId);
+
     Page<Message> findByConversationIdOrderBySentAtDesc(UUID conversationId, Pageable pageable);
 
     /** Messages sent after a participant deleted the chat for themselves. */

@@ -34,14 +34,17 @@ public class AdminListingDetailResponse {
     private Double longitude;
     private String localityName;
     private String city;
+    private String district;
     private String stateName;
     private String postalCode;
     private String description;
     private List<String> photoUrls;
+    private List<String> videoUrls;
     private LocalDate moveInDate;
     private List<String> amenities;
     private List<String> houseRules;
     private GenderPreference genderPreference;
+    private Boolean coupleFriendly;
     /** Derived from {@link #genderPreference}. */
     private Boolean openToAllGenders;
     private Boolean isAvailable;

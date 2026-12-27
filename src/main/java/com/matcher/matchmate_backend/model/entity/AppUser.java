@@ -209,6 +209,15 @@ public class AppUser {
     @Builder.Default
     private Boolean directFollowEnabled = true;
 
+    /** Cached mutual chat rating average (0.00–5.00) and count (V48). */
+    @Column(name = "rating_avg", nullable = false, precision = 3, scale = 2)
+    @Builder.Default
+    private java.math.BigDecimal ratingAvg = java.math.BigDecimal.ZERO;
+
+    @Column(name = "rating_count", nullable = false)
+    @Builder.Default
+    private Integer ratingCount = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;

@@ -31,10 +31,13 @@ public class AdminListingSummaryResponse {
     private Integer depositAmount;
     private String localityName;
     private String city;
+    private String district;
     private String stateName;
     private String postalCode;
     private GenderPreference genderPreference;
+    private Boolean coupleFriendly;
     private Boolean isAvailable;
     private List<String> photoUrls;
+    private List<String> videoUrls;
     private OffsetDateTime createdAt;
 }

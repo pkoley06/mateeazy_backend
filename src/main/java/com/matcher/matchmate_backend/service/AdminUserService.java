@@ -209,6 +209,8 @@ public class AdminUserService {
                 .accountStatus(user.getAccountStatus())
                 .onboardingCompleted(user.getOnboardingCompleted())
                 .createdAt(user.getCreatedAt())
+                .ratingAvg(user.getRatingAvg())
+                .ratingCount(user.getRatingCount())
                 .build();
     }
 
@@ -244,6 +246,8 @@ public class AdminUserService {
                 .onboardingCompleted(user.getOnboardingCompleted())
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
+                .ratingAvg(user.getRatingAvg())
+                .ratingCount(user.getRatingCount())
                 .build();
     }
 }

@@ -16,4 +16,21 @@ public interface DiscoveryCandidateProjection {
     UUID getCandidateId();
 
     Double getDistanceKm();
+
+    default Long getDistanceM() {
+        Double km = getDistanceKm();
+        return km == null ? null : Math.round(km * 1000.0);
+    }
+
+    default Integer getTier() {
+        return null;
+    }
+
+    default Long getCityRn() {
+        return null;
+    }
+
+    default java.time.OffsetDateTime getSortCreatedAt() {
+        return null;
+    }
 }

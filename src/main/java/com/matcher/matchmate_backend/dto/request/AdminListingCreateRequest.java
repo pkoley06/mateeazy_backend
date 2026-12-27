@@ -69,6 +69,9 @@ public class AdminListingCreateRequest {
     @Size(max = 100, message = "State cannot exceed 100 characters")
     private String stateName;
 
+    @Size(max = 100, message = "District cannot exceed 100 characters")
+    private String district;
+
     @Size(max = 20, message = "Postal code cannot exceed 20 characters")
     private String postalCode;
 
@@ -81,6 +84,8 @@ public class AdminListingCreateRequest {
     private List<String> houseRules;
 
     private GenderPreference genderPreference;
+
+    private Boolean coupleFriendly;
 
     /** Legacy flag; only consulted when {@link #genderPreference} is absent. */
     private Boolean openToAllGenders;

@@ -64,6 +64,23 @@ public class Listing {
     @Column(name = "state_name", length = 100)
     private String stateName;
 
+    /** Reverse-geocoded district / administrative_area_level_2; optional (V48). */
+    @Column(name = "district", length = 100)
+    private String district;
+
+    /** Normalized slugs used by PostGIS city-first discovery & India feed diversification (V48). */
+    @Column(name = "city_slug", length = 120)
+    private String citySlug;
+
+    @Column(name = "metro_slug", length = 120)
+    private String metroSlug;
+
+    @Column(name = "district_slug", length = 120)
+    private String districtSlug;
+
+    @Column(name = "state_slug", length = 120)
+    private String stateSlug;
+
     /** Reverse-geocoded postal / PIN code; optional. */
     @Column(name = "postal_code", length = 20)
     private String postalCode;
@@ -100,6 +117,11 @@ public class Listing {
     @Column(name = "gender_preference", nullable = false, length = 20)
     @Builder.Default
     private GenderPreference genderPreference = GenderPreference.ALL;
+
+    /** Facility flag (V48); always forced true when {@code genderPreference == COUPLE_ONLY}. */
+    @Column(name = "couple_friendly", nullable = false)
+    @Builder.Default
+    private Boolean coupleFriendly = false;
 
     /** Shared or private kitchen (V19); null on rooms listed before the question existed. */
     @Enumerated(EnumType.STRING)
@@ -144,5 +166,22 @@ public class Listing {
     @Transient
     public boolean isOpenToAllGenders() {
         return genderPreference == null || genderPreference.isOpenToAll();
+    }
+
+    /** Ensures location slugs and couple_friendly invariant are always consistent before write. */
+    @PrePersist
+    @PreUpdate
+    public void syncDerivedFields() {
+        if (genderPreference == GenderPreference.COUPLE_ONLY) {
+            coupleFriendly = true;
+        } else if (coupleFriendly == null) {
+            coupleFriendly = false;
+        }
+        String cSlug = com.matcher.matchmate_backend.util.LocationSlugNormalizer.slugify(city);
+        String dSlug = com.matcher.matchmate_backend.util.LocationSlugNormalizer.slugify(district);
+        this.citySlug = cSlug;
+        this.districtSlug = dSlug != null ? dSlug : cSlug;
+        this.metroSlug = com.matcher.matchmate_backend.util.LocationSlugNormalizer.resolveMetroSlug(cSlug, dSlug);
+        this.stateSlug = com.matcher.matchmate_backend.util.LocationSlugNormalizer.slugify(stateName);
     }
 }

@@ -28,10 +28,12 @@ public class AdminListingController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Boolean available,
             @RequestParam(required = false) UUID hostUserId,
+            @RequestParam(required = false) com.matcher.matchmate_backend.model.enums.listing.GenderPreference genderPreference,
+            @RequestParam(required = false) Boolean coupleFriendly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(adminListingService.list(search, available, hostUserId, page, size));
+        return ResponseEntity.ok(adminListingService.list(search, available, hostUserId, genderPreference, coupleFriendly, page, size));
     }
 
     @GetMapping("/{id}")

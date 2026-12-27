@@ -46,5 +46,8 @@ public class CommunityPostCreateRequest {
 
     private List<String> imageUrls;
 
+    @Size(max = 2, message = "At most 2 videos per post")
+    private List<String> videoUrls;
+
     private UUID taggedListingId;
 }

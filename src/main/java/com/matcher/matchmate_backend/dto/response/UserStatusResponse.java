@@ -18,6 +18,8 @@ public class UserStatusResponse {
     private String authorName;
     private String authorAvatarUrl;
     private String mediaUrl;
+    /** IMAGE or VIDEO (null when the story is text only). */
+    private String mediaType;
     private String caption;
     private String backgroundColor;
     private OffsetDateTime createdAt;

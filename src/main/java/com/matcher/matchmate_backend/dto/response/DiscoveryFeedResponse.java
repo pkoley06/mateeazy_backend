@@ -27,4 +27,13 @@ public class DiscoveryFeedResponse {
 
     /** True when nothing was within the radius, so these are the nearest at any distance. */
     private boolean expanded;
+
+    /** CITY_FIRST | INDIA | RADIUS (additive, V48). */
+    private String feedMode;
+
+    /** Opaque cursor for endless tier / India pagination (additive, V48). */
+    private String nextCursor;
+
+    /** True when additional pages exist behind nextCursor (additive, V48). */
+    private Boolean hasMore;
 }

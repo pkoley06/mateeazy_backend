@@ -37,7 +37,12 @@ public class ListingResponse {
     private Double longitude;
     private String localityName;
     private String city;
+    private String district;
     private String stateName;
+    private String citySlug;
+    private String metroSlug;
+    private String districtSlug;
+    private String stateSlug;
     private String postalCode;
     private String description;
     private List<String> photoUrls;
@@ -46,6 +51,7 @@ public class ListingResponse {
     private List<String> amenities;
     private List<String> houseRules;
     private GenderPreference genderPreference;
+    private Boolean coupleFriendly;
     /** Derived from {@link #genderPreference}; kept so older clients keep working. */
     private Boolean openToAllGenders;
     private Boolean isAvailable;

@@ -61,6 +61,10 @@ public class CommunityPost {
     private List<String> imageUrls = new ArrayList<>();
 
     @Builder.Default
+    @Column(name = "video_urls", columnDefinition = "text[]")
+    private List<String> videoUrls = new ArrayList<>();
+
+    @Builder.Default
     @Column(name = "likes_count", nullable = false)
     private Integer likesCount = 0;
 

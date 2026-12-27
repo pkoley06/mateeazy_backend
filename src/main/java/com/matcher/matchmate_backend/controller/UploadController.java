@@ -136,6 +136,33 @@ public class UploadController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("url", stored.url()));
     }
 
+    /** One short clip for a community post or a story: MP4, at most 30 seconds, stored as-is. */
+    @PostMapping("/community-video")
+    public ResponseEntity<Map<String, String>> uploadCommunityVideo(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @RequestParam("file") MultipartFile file
+    ) {
+        byte[] bytes = readBytes(file);
+        if (bytes.length == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No file provided");
+        }
+        if (bytes.length > maxListingVideoBytes) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Videos can be at most " + (maxListingVideoBytes / (1024 * 1024)) + " MB");
+        }
+        if (!Mp4Probe.isMp4(bytes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only MP4 videos are accepted here");
+        }
+        double seconds = Mp4Probe.durationSeconds(bytes).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read the video's length"));
+        if (seconds > MAX_LISTING_VIDEO_SECONDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Videos can be at most 30 seconds");
+        }
+        String key = "community/" + principal.getUserId() + "/" + UUID.randomUUID() + ".mp4";
+        StorageService.StoredObject stored = storageService.upload(key, bytes, "video/mp4");
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("url", stored.url()));
+    }
+
     /**
      * Chat photos: up to {@link ChatMediaQuotaService#DAILY_PHOTO_LIMIT} per message, the same
      * dimension / total-size budget as listing photos, and checked against today's allowance

@@ -14,7 +14,8 @@ public enum GenderPreference {
     FEMALE,
     NON_BINARY,
     OTHER,
-    FAMILY;
+    FAMILY,
+    COUPLE_ONLY;
 
     public boolean isOpenToAll() {
         return this == ALL;
