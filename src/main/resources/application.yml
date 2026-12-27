@@ -101,3 +101,7 @@ app:
     # Tenor v2 key for the chat GIF picker (https://developers.google.com/tenor). Blank
     # disables the picker: GET /api/v1/gifs/status reports enabled=false and the app hides it.
     tenor-api-key: ${TENOR_API_KEY:}
+  ratings:
+    # Hours of inactivity after >= 2 messages from each participant before showing the inline
+    # post-conversation rating prompt inside chat.
+    prompt-inactivity-hours: ${RATING_PROMPT_INACTIVITY_HOURS:24}

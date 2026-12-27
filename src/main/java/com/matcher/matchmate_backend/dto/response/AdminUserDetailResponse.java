@@ -56,4 +56,6 @@ public class AdminUserDetailResponse {
     private OffsetDateTime createdAt;
     private AdminUserActivity activity;
     private OffsetDateTime updatedAt;
+    private java.math.BigDecimal ratingAvg;
+    private Integer ratingCount;
 }

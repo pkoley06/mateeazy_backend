@@ -64,15 +64,25 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
     @Query(value = "SELECT l FROM Listing l JOIN FETCH l.hostUser WHERE " +
             "(:search IS NULL OR LOWER(l.title) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(l.localityName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(l.city) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) AND " +
             "(:isAvailable IS NULL OR l.isAvailable = :isAvailable) AND " +
-            "(:hostUserId IS NULL OR l.hostUser.id = :hostUserId)",
+            "(:hostUserId IS NULL OR l.hostUser.id = :hostUserId) AND " +
+            "(:genderPreference IS NULL OR l.genderPreference = :genderPreference) AND " +
+            "(:coupleFriendly IS NULL " +
+            " OR (:coupleFriendly = TRUE AND (l.coupleFriendly = TRUE OR l.genderPreference = com.matcher.matchmate_backend.model.enums.listing.GenderPreference.COUPLE_ONLY)) " +
+            " OR (:coupleFriendly = FALSE AND l.coupleFriendly = FALSE AND l.genderPreference <> com.matcher.matchmate_backend.model.enums.listing.GenderPreference.COUPLE_ONLY))",
             countQuery = "SELECT COUNT(l) FROM Listing l WHERE " +
             "(:search IS NULL OR LOWER(l.title) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(l.localityName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(l.city) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) AND " +
             "(:isAvailable IS NULL OR l.isAvailable = :isAvailable) AND " +
-            "(:hostUserId IS NULL OR l.hostUser.id = :hostUserId)")
+            "(:hostUserId IS NULL OR l.hostUser.id = :hostUserId) AND " +
+            "(:genderPreference IS NULL OR l.genderPreference = :genderPreference) AND " +
+            "(:coupleFriendly IS NULL " +
+            " OR (:coupleFriendly = TRUE AND (l.coupleFriendly = TRUE OR l.genderPreference = com.matcher.matchmate_backend.model.enums.listing.GenderPreference.COUPLE_ONLY)) " +
+            " OR (:coupleFriendly = FALSE AND l.coupleFriendly = FALSE AND l.genderPreference <> com.matcher.matchmate_backend.model.enums.listing.GenderPreference.COUPLE_ONLY))")
     Page<Listing> searchAdminListings(
             @Param("search") String search,
             @Param("isAvailable") Boolean isAvailable,
             @Param("hostUserId") UUID hostUserId,
+            @Param("genderPreference") com.matcher.matchmate_backend.model.enums.listing.GenderPreference genderPreference,
+            @Param("coupleFriendly") Boolean coupleFriendly,
             Pageable pageable);
 
     /**
@@ -146,8 +156,17 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                           AND (:listingType IS NULL OR l.listing_type = :listingType)
                           AND (:roomType IS NULL OR l.room_type = :roomType)
                           AND (:furnishingStatus IS NULL OR l.furnishing_status = :furnishingStatus)
-                          AND (:viewerGender IS NULL OR l.gender_preference IS NULL
-                               OR l.gender_preference = 'ALL' OR l.gender_preference = :viewerGender)
+                          AND (:coupleFriendly = FALSE OR l.couple_friendly = TRUE OR l.gender_preference = 'COUPLE_ONLY')
+                          AND (
+                                (:genderPreferenceFilter IS NOT NULL AND l.gender_preference = :genderPreferenceFilter)
+                                OR (:genderPreferenceFilter IS NULL AND (
+                                     :coupleFriendly = TRUE
+                                     OR :viewerGender IS NULL
+                                     OR l.gender_preference IS NULL
+                                     OR l.gender_preference = 'ALL'
+                                     OR l.gender_preference = :viewerGender
+                                ))
+                          )
                         UNION ALL
                         SELECT 'SEEKER' AS kind,
                                u.id AS candidate_id,
@@ -221,6 +240,8 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
             @Param("roomType") String roomType,
             @Param("furnishingStatus") String furnishingStatus,
             @Param("includeSeekers") boolean includeSeekers,
+            @Param("coupleFriendly") boolean coupleFriendly,
+            @Param("genderPreferenceFilter") String genderPreferenceFilter,
             @Param("viewerGender") String viewerGender,
             @Param("viewerOwnGender") String viewerOwnGender,
             @Param("sortBy") String sortBy,
@@ -269,8 +290,17 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
                           AND (:listingType IS NULL OR l.listing_type = :listingType)
                           AND (:roomType IS NULL OR l.room_type = :roomType)
                           AND (:furnishingStatus IS NULL OR l.furnishing_status = :furnishingStatus)
-                          AND (:viewerGender IS NULL OR l.gender_preference IS NULL
-                               OR l.gender_preference = 'ALL' OR l.gender_preference = :viewerGender)
+                          AND (:coupleFriendly = FALSE OR l.couple_friendly = TRUE OR l.gender_preference = 'COUPLE_ONLY')
+                          AND (
+                                (:genderPreferenceFilter IS NOT NULL AND l.gender_preference = :genderPreferenceFilter)
+                                OR (:genderPreferenceFilter IS NULL AND (
+                                     :coupleFriendly = TRUE
+                                     OR :viewerGender IS NULL
+                                     OR l.gender_preference IS NULL
+                                     OR l.gender_preference = 'ALL'
+                                     OR l.gender_preference = :viewerGender
+                                ))
+                          )
                     ) + (
                         SELECT COUNT(*)
                         FROM app_users u
@@ -315,8 +345,281 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
             @Param("roomType") String roomType,
             @Param("furnishingStatus") String furnishingStatus,
             @Param("includeSeekers") boolean includeSeekers,
+            @Param("coupleFriendly") boolean coupleFriendly,
+            @Param("genderPreferenceFilter") String genderPreferenceFilter,
             @Param("viewerGender") String viewerGender,
             @Param("viewerOwnGender") String viewerOwnGender);
+
+    /**
+     * Requirement 5 (V48): City-first endless PostGIS search.
+     * tier = 1 matches city_slug / metro_slug / district_slug with NO 50 km cap.
+     * tier = 2 returns everything NOT matching Tier 1 (using NOT COALESCE(..., FALSE) so NULL slugs
+     * are never dropped), sorted nearest-first with NO cutoff.
+     */
+    @Query(
+            value = """
+                    WITH base AS (
+                        SELECT 'LISTING' AS kind,
+                               l.id AS candidate_id,
+                               CASE WHEN :hasPoint = TRUE AND l.location IS NOT NULL
+                                    THEN ROUND(ST_Distance(l.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography))::bigint
+                                    ELSE NULL::bigint
+                               END AS distance_m,
+                               CASE WHEN :hasPoint = TRUE AND l.location IS NOT NULL
+                                    THEN ST_Distance(l.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) / 1000.0
+                                    ELSE NULL::double precision
+                               END AS distance_km,
+                               CASE WHEN :tierOne = TRUE THEN 1 ELSE 2 END AS tier
+                        FROM listings l
+                        JOIN app_users u ON u.id = l.host_user_id
+                        WHERE l.is_available = TRUE
+                          AND u.onboarding_completed = TRUE
+                          AND u.is_active = TRUE
+                          AND u.is_suspended = FALSE
+                          AND l.host_user_id <> :currentUserId
+                          AND NOT EXISTS (
+                              SELECT 1 FROM user_blocks ub
+                              WHERE (ub.blocker_id = :currentUserId AND ub.blocked_id = l.host_user_id)
+                                 OR (ub.blocker_id = l.host_user_id AND ub.blocked_id = :currentUserId)
+                          )
+                          AND (
+                                (:tierOne = TRUE AND (l.city_slug = :citySlug OR l.metro_slug = :citySlug OR l.district_slug = :citySlug))
+                                OR (:tierOne = FALSE AND NOT COALESCE(l.city_slug = :citySlug OR l.metro_slug = :citySlug OR l.district_slug = :citySlug, FALSE))
+                          )
+                          AND (:gender IS NULL OR u.gender = :gender)
+                          AND (:minAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) >= :minAge)
+                          AND (:maxAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) <= :maxAge)
+                          AND (:smokingOnly = FALSE
+                               OR (u.smoking_habit = 'NON_SMOKER'
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
+                               OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'no smoking'))
+                          AND (:dietOnly = FALSE
+                               OR (u.dietary_preference IN ('VEGETARIAN', 'VEGAN')
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
+                               OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'vegetarian only'))
+                          AND (:minRent IS NULL OR l.rent_amount >= :minRent)
+                          AND (:maxRent IS NULL OR l.rent_amount <= :maxRent)
+                          AND (:listingType IS NULL OR l.listing_type = :listingType)
+                          AND (:roomType IS NULL OR l.room_type = :roomType)
+                          AND (:furnishingStatus IS NULL OR l.furnishing_status = :furnishingStatus)
+                          AND (:coupleFriendly = FALSE OR l.couple_friendly = TRUE OR l.gender_preference = 'COUPLE_ONLY')
+                          AND (
+                                (:genderPreferenceFilter IS NOT NULL AND l.gender_preference = :genderPreferenceFilter)
+                                OR (:genderPreferenceFilter IS NULL AND (
+                                     :coupleFriendly = TRUE
+                                     OR :viewerGender IS NULL
+                                     OR l.gender_preference IS NULL
+                                     OR l.gender_preference = 'ALL'
+                                     OR l.gender_preference = :viewerGender
+                                ))
+                          )
+                        UNION ALL
+                        SELECT 'SEEKER' AS kind,
+                               u.id AS candidate_id,
+                               CASE WHEN :hasPoint = TRUE AND COALESCE(u.target_search_location, u.last_known_location) IS NOT NULL
+                                    THEN ROUND(ST_Distance(COALESCE(u.target_search_location, u.last_known_location),
+                                                           ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography))::bigint
+                                    ELSE NULL::bigint
+                               END AS distance_m,
+                               CASE WHEN :hasPoint = TRUE AND COALESCE(u.target_search_location, u.last_known_location) IS NOT NULL
+                                    THEN ST_Distance(COALESCE(u.target_search_location, u.last_known_location),
+                                                     ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) / 1000.0
+                                    ELSE NULL::double precision
+                               END AS distance_km,
+                               CASE WHEN :tierOne = TRUE THEN 1 ELSE 2 END AS tier
+                        FROM app_users u
+                        WHERE :includeSeekers = TRUE
+                          AND (:roomType IS NULL AND :furnishingStatus IS NULL)
+                          AND u.is_looking_for_room = TRUE
+                          AND u.onboarding_completed = TRUE
+                          AND u.is_active = TRUE
+                          AND u.is_suspended = FALSE
+                          AND u.id <> :currentUserId
+                          AND NOT EXISTS (
+                              SELECT 1 FROM user_blocks ub
+                              WHERE (ub.blocker_id = :currentUserId AND ub.blocked_id = u.id)
+                                 OR (ub.blocker_id = u.id AND ub.blocked_id = :currentUserId)
+                          )
+                          AND (
+                                (:tierOne = TRUE AND LOWER(COALESCE(u.target_search_locality, u.last_known_locality, '')) LIKE CONCAT('%', :cityMatchToken, '%'))
+                                OR (:tierOne = FALSE AND NOT COALESCE(LOWER(COALESCE(u.target_search_locality, u.last_known_locality, '')) LIKE CONCAT('%', :cityMatchToken, '%'), FALSE))
+                          )
+                          AND (:gender IS NULL OR u.gender = :gender)
+                          AND (:viewerOwnGender IS NULL OR u.room_finder_gender IS NULL
+                               OR u.room_finder_gender IN ('ALL', 'FAMILY') OR u.room_finder_gender = :viewerOwnGender)
+                          AND (:minAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) >= :minAge)
+                          AND (:maxAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) <= :maxAge)
+                          AND (:smokingOnly = FALSE OR u.smoking_habit = 'NON_SMOKER')
+                          AND (:dietOnly = FALSE OR u.dietary_preference IN ('VEGETARIAN', 'VEGAN'))
+                    )
+                    SELECT kind, candidate_id, distance_m, distance_km, tier
+                    FROM base
+                    WHERE (
+                        CAST(:lastDistM AS bigint) IS NULL
+                        OR COALESCE(distance_m, 9223372036854775807) > CAST(:lastDistM AS bigint)
+                        OR (
+                            COALESCE(distance_m, 9223372036854775807) = CAST(:lastDistM AS bigint)
+                            AND candidate_id > CAST(:lastId AS uuid)
+                        )
+                    )
+                    ORDER BY distance_m ASC NULLS LAST, candidate_id ASC
+                    LIMIT :limit
+                    """,
+            nativeQuery = true)
+    List<DiscoveryCandidateProjection> findCityTierCandidates(
+            @Param("tierOne") boolean tierOne,
+            @Param("citySlug") String citySlug,
+            @Param("cityMatchToken") String cityMatchToken,
+            @Param("hasPoint") boolean hasPoint,
+            @Param("lat") double lat,
+            @Param("lng") double lng,
+            @Param("currentUserId") UUID currentUserId,
+            @Param("gender") String gender,
+            @Param("minAge") Integer minAge,
+            @Param("maxAge") Integer maxAge,
+            @Param("smokingOnly") boolean smokingOnly,
+            @Param("dietOnly") boolean dietOnly,
+            @Param("minRent") Integer minRent,
+            @Param("maxRent") Integer maxRent,
+            @Param("listingType") String listingType,
+            @Param("roomType") String roomType,
+            @Param("furnishingStatus") String furnishingStatus,
+            @Param("includeSeekers") boolean includeSeekers,
+            @Param("coupleFriendly") boolean coupleFriendly,
+            @Param("genderPreferenceFilter") String genderPreferenceFilter,
+            @Param("viewerGender") String viewerGender,
+            @Param("viewerOwnGender") String viewerOwnGender,
+            @Param("lastDistM") Long lastDistM,
+            @Param("lastId") UUID lastId,
+            @Param("limit") int limit);
+
+    /**
+     * Requirement 3 (V48): Location-unavailable fallback ("India" mixed diversified feed).
+     * Round-robins candidates across city_slug so consecutive listings don't cluster in one city,
+     * with deterministic cursor pagination on (city_rn, created_at, candidate_id).
+     */
+    @Query(
+            value = """
+                    WITH pool AS (
+                        SELECT 'LISTING' AS kind,
+                               l.id AS candidate_id,
+                               COALESCE(NULLIF(l.city_slug, ''), 'unknown') AS city_bucket,
+                               l.created_at AS sort_created_at
+                        FROM listings l
+                        JOIN app_users u ON u.id = l.host_user_id
+                        WHERE l.is_available = TRUE
+                          AND u.onboarding_completed = TRUE
+                          AND u.is_active = TRUE
+                          AND u.is_suspended = FALSE
+                          AND l.host_user_id <> :currentUserId
+                          AND NOT EXISTS (
+                              SELECT 1 FROM user_blocks ub
+                              WHERE (ub.blocker_id = :currentUserId AND ub.blocked_id = l.host_user_id)
+                                 OR (ub.blocker_id = l.host_user_id AND ub.blocked_id = :currentUserId)
+                          )
+                          AND (:gender IS NULL OR u.gender = :gender)
+                          AND (:minAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) >= :minAge)
+                          AND (:maxAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) <= :maxAge)
+                          AND (:smokingOnly = FALSE
+                               OR (u.smoking_habit = 'NON_SMOKER'
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
+                               OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'no smoking'))
+                          AND (:dietOnly = FALSE
+                               OR (u.dietary_preference IN ('VEGETARIAN', 'VEGAN')
+                                   AND COALESCE(l.host_residency, 'LIVES_HERE') = 'LIVES_HERE'
+                               AND NOT (COALESCE(l.kitchen_type, '') = 'PRIVATE' AND COALESCE(l.washroom_type, '') = 'PRIVATE'))
+                               OR EXISTS (SELECT 1 FROM unnest(l.house_rules) r WHERE LOWER(TRIM(r)) = 'vegetarian only'))
+                          AND (:minRent IS NULL OR l.rent_amount >= :minRent)
+                          AND (:maxRent IS NULL OR l.rent_amount <= :maxRent)
+                          AND (:listingType IS NULL OR l.listing_type = :listingType)
+                          AND (:roomType IS NULL OR l.room_type = :roomType)
+                          AND (:furnishingStatus IS NULL OR l.furnishing_status = :furnishingStatus)
+                          AND (:coupleFriendly = FALSE OR l.couple_friendly = TRUE OR l.gender_preference = 'COUPLE_ONLY')
+                          AND (
+                                (:genderPreferenceFilter IS NOT NULL AND l.gender_preference = :genderPreferenceFilter)
+                                OR (:genderPreferenceFilter IS NULL AND (
+                                     :coupleFriendly = TRUE
+                                     OR :viewerGender IS NULL
+                                     OR l.gender_preference IS NULL
+                                     OR l.gender_preference = 'ALL'
+                                     OR l.gender_preference = :viewerGender
+                                ))
+                          )
+                        UNION ALL
+                        SELECT 'SEEKER' AS kind,
+                               u.id AS candidate_id,
+                               COALESCE(NULLIF(TRIM(BOTH '-' FROM REGEXP_REPLACE(LOWER(TRIM(COALESCE(u.target_search_locality, u.last_known_locality, ''))), '[^a-z0-9]+', '-', 'g')), ''), 'unknown') AS city_bucket,
+                               COALESCE(u.room_finder_since, u.created_at) AS sort_created_at
+                        FROM app_users u
+                        WHERE :includeSeekers = TRUE
+                          AND (:roomType IS NULL AND :furnishingStatus IS NULL)
+                          AND u.is_looking_for_room = TRUE
+                          AND u.onboarding_completed = TRUE
+                          AND u.is_active = TRUE
+                          AND u.is_suspended = FALSE
+                          AND u.id <> :currentUserId
+                          AND NOT EXISTS (
+                              SELECT 1 FROM user_blocks ub
+                              WHERE (ub.blocker_id = :currentUserId AND ub.blocked_id = u.id)
+                                 OR (ub.blocker_id = u.id AND ub.blocked_id = :currentUserId)
+                          )
+                          AND (:gender IS NULL OR u.gender = :gender)
+                          AND (:viewerOwnGender IS NULL OR u.room_finder_gender IS NULL
+                               OR u.room_finder_gender IN ('ALL', 'FAMILY') OR u.room_finder_gender = :viewerOwnGender)
+                          AND (:minAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) >= :minAge)
+                          AND (:maxAge IS NULL OR DATE_PART('year', AGE(u.date_of_birth)) <= :maxAge)
+                          AND (:smokingOnly = FALSE OR u.smoking_habit = 'NON_SMOKER')
+                          AND (:dietOnly = FALSE OR u.dietary_preference IN ('VEGETARIAN', 'VEGAN'))
+                    ),
+                    ranked AS (
+                        SELECT kind,
+                               candidate_id,
+                               sort_created_at,
+                               ROW_NUMBER() OVER (PARTITION BY city_bucket ORDER BY sort_created_at DESC, candidate_id DESC) AS city_rn
+                        FROM pool
+                    )
+                    SELECT kind,
+                           candidate_id,
+                           NULL::double precision AS distance_km,
+                           NULL::bigint AS distance_m,
+                           NULL::integer AS tier,
+                           city_rn,
+                           sort_created_at
+                    FROM ranked
+                    WHERE (
+                        CAST(:lastCityRn AS bigint) IS NULL
+                        OR city_rn > CAST(:lastCityRn AS bigint)
+                        OR (city_rn = CAST(:lastCityRn AS bigint) AND sort_created_at < CAST(:lastCreatedAt AS timestamptz))
+                        OR (city_rn = CAST(:lastCityRn AS bigint) AND sort_created_at = CAST(:lastCreatedAt AS timestamptz) AND candidate_id < CAST(:lastId AS uuid))
+                    )
+                    ORDER BY city_rn ASC, sort_created_at DESC, candidate_id DESC
+                    LIMIT :limit
+                    """,
+            nativeQuery = true)
+    List<DiscoveryCandidateProjection> findIndiaDiversifiedCandidates(
+            @Param("currentUserId") UUID currentUserId,
+            @Param("gender") String gender,
+            @Param("minAge") Integer minAge,
+            @Param("maxAge") Integer maxAge,
+            @Param("smokingOnly") boolean smokingOnly,
+            @Param("dietOnly") boolean dietOnly,
+            @Param("minRent") Integer minRent,
+            @Param("maxRent") Integer maxRent,
+            @Param("listingType") String listingType,
+            @Param("roomType") String roomType,
+            @Param("furnishingStatus") String furnishingStatus,
+            @Param("includeSeekers") boolean includeSeekers,
+            @Param("coupleFriendly") boolean coupleFriendly,
+            @Param("genderPreferenceFilter") String genderPreferenceFilter,
+            @Param("viewerGender") String viewerGender,
+            @Param("viewerOwnGender") String viewerOwnGender,
+            @Param("lastCityRn") Long lastCityRn,
+            @Param("lastCreatedAt") java.time.OffsetDateTime lastCreatedAt,
+            @Param("lastId") UUID lastId,
+            @Param("limit") int limit);
 
     /** Loads full entities (with the host fetched eagerly) for a page of candidate IDs. */
     @Query("SELECT l FROM Listing l JOIN FETCH l.hostUser WHERE l.id IN :ids")

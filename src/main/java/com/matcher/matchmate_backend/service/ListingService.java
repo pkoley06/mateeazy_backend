@@ -85,6 +85,7 @@ public class ListingService {
                 .location(toPoint(request.getLatitude(), request.getLongitude()))
                 .localityName(request.getLocalityName())
                 .city(request.getCity())
+                .district(trimToNull(request.getDistrict()))
                 .stateName(trimToNull(request.getStateName()))
                 .postalCode(trimToNull(request.getPostalCode()))
                 .description(request.getDescription())
@@ -94,12 +95,14 @@ public class ListingService {
                 .amenities(request.getAmenities() != null ? new ArrayList<>(request.getAmenities()) : new ArrayList<>())
                 .houseRules(request.getHouseRules() != null ? new ArrayList<>(request.getHouseRules()) : new ArrayList<>())
                 .genderPreference(resolveGenderPreference(request.getGenderPreference(), request.getOpenToAllGenders(), host))
+                .coupleFriendly(Boolean.TRUE.equals(request.getCoupleFriendly()))
                 .kitchenType(request.getKitchenType())
                 .washroomType(request.getWashroomType())
                 .hostResidency(request.getHostResidency())
                 .isAvailable(true)
                 .build();
 
+        listing.syncDerivedFields();
         Listing saved = listingRepository.save(listing);
         notificationService.notifyMatchingSeekersForNewListing(saved);
         return toResponse(saved);
@@ -135,6 +138,7 @@ public class ListingService {
             listing.setLocalityName(request.getLocalityName().trim());
         }
         if (request.getCity() != null && !request.getCity().isBlank()) listing.setCity(request.getCity().trim());
+        if (request.getDistrict() != null) listing.setDistrict(trimToNull(request.getDistrict()));
         if (request.getStateName() != null) listing.setStateName(trimToNull(request.getStateName()));
         if (request.getPostalCode() != null) listing.setPostalCode(trimToNull(request.getPostalCode()));
         if (request.getDescription() != null) listing.setDescription(request.getDescription());
@@ -167,6 +171,10 @@ public class ListingService {
         } else if (request.getOpenToAllGenders() != null) {
             listing.setGenderPreference(GenderPreference.fromLegacy(request.getOpenToAllGenders(), listing.getHostUser().getGender()));
         }
+        if (request.getCoupleFriendly() != null) {
+            listing.setCoupleFriendly(request.getCoupleFriendly());
+        }
+        listing.syncDerivedFields();
         if (request.getIsAvailable() != null) listing.setIsAvailable(request.getIsAvailable());
         if (request.getKitchenType() != null) listing.setKitchenType(request.getKitchenType());
         if (request.getWashroomType() != null) listing.setWashroomType(request.getWashroomType());
@@ -233,9 +241,10 @@ public class ListingService {
         return r.getListingType() != null || r.getTitle() != null || r.getRentAmount() != null
                 || r.getDepositAmount() != null || r.getRoomType() != null || r.getFurnishingStatus() != null
                 || r.getLatitude() != null || r.getLongitude() != null || r.getLocalityName() != null
-                || r.getCity() != null || r.getStateName() != null || r.getPostalCode() != null
+                || r.getCity() != null || r.getDistrict() != null || r.getStateName() != null || r.getPostalCode() != null
                 || r.getDescription() != null || r.getPhotoUrls() != null || r.getVideoUrls() != null || r.getMoveInDate() != null
                 || r.getAmenities() != null || r.getHouseRules() != null || r.getGenderPreference() != null
+                || r.getCoupleFriendly() != null
                 || r.getOpenToAllGenders() != null || r.getKitchenType() != null || r.getWashroomType() != null;
     }
 
@@ -312,7 +321,12 @@ public class ListingService {
                 .longitude(location != null ? location.getX() : null)
                 .localityName(listing.getLocalityName())
                 .city(listing.getCity())
+                .district(listing.getDistrict())
                 .stateName(listing.getStateName())
+                .citySlug(listing.getCitySlug())
+                .metroSlug(listing.getMetroSlug())
+                .districtSlug(listing.getDistrictSlug())
+                .stateSlug(listing.getStateSlug())
                 .postalCode(listing.getPostalCode())
                 .description(listing.getDescription())
                 .photoUrls(listing.getPhotoUrls())
@@ -321,6 +335,8 @@ public class ListingService {
                 .amenities(listing.getAmenities())
                 .houseRules(listing.getHouseRules() != null ? listing.getHouseRules() : new ArrayList<>())
                 .genderPreference(listing.getGenderPreference())
+                .coupleFriendly(Boolean.TRUE.equals(listing.getCoupleFriendly())
+                        || listing.getGenderPreference() == GenderPreference.COUPLE_ONLY)
                 .openToAllGenders(listing.isOpenToAllGenders())
                 .isAvailable(listing.getIsAvailable())
                 .kitchenType(listing.getKitchenType())

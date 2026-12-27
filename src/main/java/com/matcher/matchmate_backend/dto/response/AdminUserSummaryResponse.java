@@ -34,4 +34,6 @@ public class AdminUserSummaryResponse {
     private Boolean onboardingCompleted;
     private OffsetDateTime createdAt;
     private AdminUserActivity activity;
+    private java.math.BigDecimal ratingAvg;
+    private Integer ratingCount;
 }

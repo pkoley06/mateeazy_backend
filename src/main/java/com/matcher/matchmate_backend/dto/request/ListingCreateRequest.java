@@ -69,6 +69,10 @@ public class ListingCreateRequest {
     @Size(max = 100, message = "State cannot exceed 100 characters")
     private String stateName;
 
+    /** Reverse-geocoded district / administrative_area_level_2 (optional, V48). */
+    @Size(max = 100, message = "District cannot exceed 100 characters")
+    private String district;
+
     /** Reverse-geocoded postal / PIN code (optional). */
     @Size(max = 20, message = "Postal code cannot exceed 20 characters")
     private String postalCode;
@@ -88,8 +92,11 @@ public class ListingCreateRequest {
 
     private List<String> houseRules;
 
-    /** ALL / MALE / FEMALE / NON_BINARY. Defaults to ALL (or to the legacy flag below) when omitted. */
+    /** ALL / MALE / FEMALE / NON_BINARY / OTHER / FAMILY / COUPLE_ONLY. Defaults to ALL when omitted. */
     private GenderPreference genderPreference;
+
+    /** Separate facility toggle (V48); always forced true when genderPreference is COUPLE_ONLY. */
+    private Boolean coupleFriendly;
 
     /** Legacy flag kept for older clients; ignored when {@link #genderPreference} is sent. */
     private Boolean openToAllGenders;

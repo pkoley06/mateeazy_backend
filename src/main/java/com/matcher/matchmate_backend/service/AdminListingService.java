@@ -61,14 +61,14 @@ public class AdminListingService {
     /** {@code hostUserId} narrows the list to one user's listings (the admin user-detail screen). */
     @Transactional(readOnly = true)
     public PageResponse<AdminListingSummaryResponse> list(
-            String search, Boolean isAvailable, UUID hostUserId, int page, int size
+            String search, Boolean isAvailable, UUID hostUserId, GenderPreference genderPreference, Boolean coupleFriendly, int page, int size
     ) {
         int safePage = Math.max(0, page);
         int safeSize = Math.clamp(size, 1, 100);
         PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
 
         String query = StringUtils.hasText(search) ? search.trim() : null;
-        Page<Listing> result = listingRepository.searchAdminListings(query, isAvailable, hostUserId, pageable);
+        Page<Listing> result = listingRepository.searchAdminListings(query, isAvailable, hostUserId, genderPreference, coupleFriendly, pageable);
 
         return PageResponse.of(result, this::toSummary);
     }
@@ -94,6 +94,7 @@ public class AdminListingService {
                 .location(toPoint(request.getLatitude(), request.getLongitude()))
                 .localityName(request.getLocalityName())
                 .city(request.getCity())
+                .district(ListingService.trimToNull(request.getDistrict()))
                 .stateName(ListingService.trimToNull(request.getStateName()))
                 .postalCode(ListingService.trimToNull(request.getPostalCode()))
                 .description(request.getDescription())
@@ -102,9 +103,11 @@ public class AdminListingService {
                 .amenities(request.getAmenities() != null ? new ArrayList<>(request.getAmenities()) : new ArrayList<>())
                 .houseRules(request.getHouseRules() != null ? new ArrayList<>(request.getHouseRules()) : new ArrayList<>())
                 .genderPreference(ListingService.resolveGenderPreference(request.getGenderPreference(), request.getOpenToAllGenders(), host))
+                .coupleFriendly(Boolean.TRUE.equals(request.getCoupleFriendly()))
                 .isAvailable(request.getIsAvailable() != null ? request.getIsAvailable() : true)
                 .build();
 
+        listing.syncDerivedFields();
         Listing saved = listingRepository.save(listing);
         notificationService.notifyMatchingSeekersForNewListing(saved);
         return toDetail(saved);
@@ -125,6 +128,7 @@ public class AdminListingService {
         }
         if (StringUtils.hasText(request.getLocalityName())) listing.setLocalityName(request.getLocalityName());
         if (StringUtils.hasText(request.getCity())) listing.setCity(request.getCity());
+        if (request.getDistrict() != null) listing.setDistrict(ListingService.trimToNull(request.getDistrict()));
         if (request.getStateName() != null) listing.setStateName(ListingService.trimToNull(request.getStateName()));
         if (request.getPostalCode() != null) listing.setPostalCode(ListingService.trimToNull(request.getPostalCode()));
         if (request.getDescription() != null) listing.setDescription(request.getDescription());
@@ -146,7 +150,11 @@ public class AdminListingService {
         } else if (request.getOpenToAllGenders() != null) {
             listing.setGenderPreference(GenderPreference.fromLegacy(request.getOpenToAllGenders(), listing.getHostUser().getGender()));
         }
+        if (request.getCoupleFriendly() != null) {
+            listing.setCoupleFriendly(request.getCoupleFriendly());
+        }
         if (request.getIsAvailable() != null) listing.setIsAvailable(request.getIsAvailable());
+        listing.syncDerivedFields();
 
         // No "new room nearby" push here: an edit is not a new listing (same as the owner's own edit).
         AdminListingDetailResponse response = toDetail(listingRepository.save(listing));
@@ -194,9 +202,12 @@ public class AdminListingService {
                 .depositAmount(listing.getDepositAmount())
                 .localityName(listing.getLocalityName())
                 .city(listing.getCity())
+                .district(listing.getDistrict())
                 .stateName(listing.getStateName())
                 .postalCode(listing.getPostalCode())
                 .genderPreference(listing.getGenderPreference())
+                .coupleFriendly(Boolean.TRUE.equals(listing.getCoupleFriendly())
+                        || listing.getGenderPreference() == GenderPreference.COUPLE_ONLY)
                 .isAvailable(listing.getIsAvailable())
                 .photoUrls(listing.getPhotoUrls())
                 .videoUrls(listing.getVideoUrls() != null ? listing.getVideoUrls() : new ArrayList<>())
@@ -221,6 +232,7 @@ public class AdminListingService {
                 .longitude(pt != null ? pt.getX() : null)
                 .localityName(listing.getLocalityName())
                 .city(listing.getCity())
+                .district(listing.getDistrict())
                 .stateName(listing.getStateName())
                 .postalCode(listing.getPostalCode())
                 .description(listing.getDescription())
@@ -230,6 +242,8 @@ public class AdminListingService {
                 .amenities(listing.getAmenities())
                 .houseRules(listing.getHouseRules() != null ? listing.getHouseRules() : new ArrayList<>())
                 .genderPreference(listing.getGenderPreference())
+                .coupleFriendly(Boolean.TRUE.equals(listing.getCoupleFriendly())
+                        || listing.getGenderPreference() == GenderPreference.COUPLE_ONLY)
                 .openToAllGenders(listing.isOpenToAllGenders())
                 .isAvailable(listing.getIsAvailable())
                 .likesCount(likeRepository.countByListingId(listing.getId()))

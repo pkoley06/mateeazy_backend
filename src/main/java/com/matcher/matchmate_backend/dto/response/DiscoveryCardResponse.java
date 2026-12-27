@@ -43,8 +43,13 @@ public class DiscoveryCardResponse {
     private Integer depositAmount;
     private String localityName;
     private String city;
+    private String district;
     private GenderPreference genderPreference;
+    /** Facility flag (V48); always true when genderPreference is COUPLE_ONLY. */
+    private Boolean coupleFriendly;
     private Double distanceKm;
+    /** City-first discovery tier: 1 = same city/metro/district, 2 = outside searched city. */
+    private Integer tier;
     /** Room cards only. Null when the host never said. */
     private com.matcher.matchmate_backend.model.enums.listing.HostResidency hostResidency;
     /** Room cards only: false when the host's habits are irrelevant, so no match is sent. */

@@ -3,13 +3,16 @@ package com.matcher.matchmate_backend.controller;
 import com.matcher.matchmate_backend.dto.request.MarkReadRequest;
 import com.matcher.matchmate_backend.dto.request.SendMessageRequest;
 import com.matcher.matchmate_backend.dto.request.StartConversationRequest;
+import com.matcher.matchmate_backend.dto.request.SubmitRatingRequest;
 import com.matcher.matchmate_backend.dto.response.ChatMediaQuotaResponse;
+import com.matcher.matchmate_backend.dto.response.ConversationRatingResponse;
 import com.matcher.matchmate_backend.dto.response.ConversationSummaryResponse;
 import com.matcher.matchmate_backend.dto.response.MessageResponse;
 import com.matcher.matchmate_backend.dto.response.PageResponse;
 import com.matcher.matchmate_backend.security.AuthenticatedUserPrincipal;
 import com.matcher.matchmate_backend.service.ChatMediaQuotaService;
 import com.matcher.matchmate_backend.service.ChatService;
+import com.matcher.matchmate_backend.service.RatingService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,10 +30,12 @@ public class ChatController {
 
     private final ChatService chatService;
     private final ChatMediaQuotaService mediaQuotaService;
+    private final RatingService ratingService;
 
-    public ChatController(ChatService chatService, ChatMediaQuotaService mediaQuotaService) {
+    public ChatController(ChatService chatService, ChatMediaQuotaService mediaQuotaService, RatingService ratingService) {
         this.chatService = chatService;
         this.mediaQuotaService = mediaQuotaService;
+        this.ratingService = ratingService;
     }
 
     /**
@@ -155,5 +160,30 @@ public class ChatController {
         UUID lastReadMessageId = request != null ? request.getLastReadMessageId() : null;
         chatService.markRead(conversationId, principal.getUserId(), lastReadMessageId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/conversations/{conversationId}/rating")
+    public ResponseEntity<ConversationRatingResponse> getRating(
+            @PathVariable UUID conversationId,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        return ResponseEntity.ok(ratingService.getConversationRating(conversationId, principal.getUserId()));
+    }
+
+    @PutMapping("/conversations/{conversationId}/rating")
+    public ResponseEntity<ConversationRatingResponse> submitRating(
+            @PathVariable UUID conversationId,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @Valid @RequestBody SubmitRatingRequest request
+    ) {
+        return ResponseEntity.ok(ratingService.submitRating(conversationId, principal.getUserId(), request));
+    }
+
+    @PostMapping("/conversations/{conversationId}/rating/dismiss")
+    public ResponseEntity<ConversationRatingResponse> dismissRatingPrompt(
+            @PathVariable UUID conversationId,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        return ResponseEntity.ok(ratingService.dismissPrompt(conversationId, principal.getUserId()));
     }
 }

@@ -109,4 +109,14 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     @Query("SELECT u.id FROM AppUser u WHERE u.welcomeDueAt <= :now")
     java.util.List<UUID> findWelcomeDue(@org.springframework.data.repository.query.Param("now") OffsetDateTime now);
+
+    /** Recomputes cached rating average and count from user_ratings atomically inside the caller's tx. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+        UPDATE app_users
+        SET rating_avg = COALESCE((SELECT ROUND(AVG(r.score)::numeric, 2) FROM user_ratings r WHERE r.ratee_id = :userId), 0.00),
+            rating_count = (SELECT COUNT(*) FROM user_ratings r WHERE r.ratee_id = :userId)
+        WHERE id = :userId
+        """, nativeQuery = true)
+    void recomputeRatingStats(@Param("userId") UUID userId);
 }
