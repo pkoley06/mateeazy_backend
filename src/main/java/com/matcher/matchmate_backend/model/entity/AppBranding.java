@@ -56,6 +56,16 @@ public class AppBranding {
     @Builder.Default
     private Boolean communityEnabled = true;
 
+    /** Seasonal Winter & New Year theme (snowfall, snow-capped logo, festive banner). */
+    @Column(name = "winter_theme_enabled", nullable = false)
+    @Builder.Default
+    private Boolean winterThemeEnabled = true;
+
+    /** Seasonal Snow Catch mini-game entry point and screen. */
+    @Column(name = "winter_game_enabled", nullable = false)
+    @Builder.Default
+    private Boolean winterGameEnabled = true;
+
     @Column(name = "google_maps_api_key", length = 200)
     private String googleMapsApiKey;
 

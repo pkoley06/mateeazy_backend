@@ -109,8 +109,14 @@ public class AdminAnnouncementService {
         String lowerRoute = route != null ? route.toLowerCase() : "";
         String lowerTitle = title != null ? title.toLowerCase() : "";
         String lowerBody = body != null ? body.toLowerCase() : "";
-        if (lowerRoute.contains("play.google.com") || lowerRoute.startsWith("market://") || lowerRoute.equals("/update")
-                || lowerTitle.contains("update") || lowerBody.contains("update")) {
+        boolean hasStoreRoute = lowerRoute.contains("play.google.com")
+                || lowerRoute.startsWith("market://")
+                || lowerRoute.equals("/update");
+        boolean hasSpecificAppRoute = !lowerRoute.isBlank()
+                && !lowerRoute.equals("/home")
+                && !hasStoreRoute;
+        if (hasStoreRoute || (!hasSpecificAppRoute
+                && (lowerTitle.contains("update") || lowerBody.contains("update")))) {
             type = "APP_UPDATE";
         }
 
