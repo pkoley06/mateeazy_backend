@@ -23,6 +23,8 @@ public class AdminBrandingResponse {
     private String privacyUrl;
     private Boolean maintenanceMode;
     private Boolean communityEnabled;
+    private Boolean winterThemeEnabled;
+    private Boolean winterGameEnabled;
     private String googleMapsApiKey;
     private String developerUpiId;
     private String developerQrCodeUrl;

@@ -64,22 +64,26 @@ public class RatingService {
     public ConversationRatingResponse getConversationRating(UUID conversationId, UUID viewerUserId) {
         Conversation conversation = requireParticipantConversation(conversationId, viewerUserId);
         AppUser other = otherParticipant(conversation, viewerUserId);
-        return buildState(conversation, viewerUserId, other);
+        return buildState(conversationId, conversation.getLastMessageAt(), viewerUserId, other.getId(),
+                Boolean.TRUE.equals(other.getIsTeam()));
     }
 
     @Transactional
     public ConversationRatingResponse submitRating(UUID conversationId, UUID viewerUserId, SubmitRatingRequest request) {
         Conversation conversation = requireParticipantConversation(conversationId, viewerUserId);
         AppUser other = otherParticipant(conversation, viewerUserId);
-        if (Boolean.TRUE.equals(other.getIsTeam())) {
+        UUID otherId = other.getId();
+        boolean otherIsTeam = Boolean.TRUE.equals(other.getIsTeam());
+        OffsetDateTime fallbackLastMessageAt = conversation.getLastMessageAt();
+        if (otherIsTeam) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Team conversations cannot be rated");
         }
-        if (viewerUserId.equals(other.getId())) {
+        if (viewerUserId.equals(otherId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot rate yourself");
         }
 
         long myCount = messageRepository.countByConversationIdAndSenderIdAndIsDeletedFalse(conversationId, viewerUserId);
-        long otherCount = messageRepository.countByConversationIdAndSenderIdAndIsDeletedFalse(conversationId, other.getId());
+        long otherCount = messageRepository.countByConversationIdAndSenderIdAndIsDeletedFalse(conversationId, otherId);
         if (myCount < 1 || otherCount < 1) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -94,18 +98,22 @@ public class RatingService {
         String comment = StringUtils.hasText(request.getComment()) ? request.getComment().trim() : null;
         UUID listingId = conversation.getListing() != null ? conversation.getListing().getId() : null;
 
-        ratingRepository.upsertRating(conversationId, viewerUserId, other.getId(), listingId, (short) score, comment);
-        userRepository.recomputeRatingStats(other.getId());
+        ratingRepository.upsertRating(conversationId, viewerUserId, otherId, listingId, (short) score, comment);
+        promptRepository.upsertDismissed(conversationId, viewerUserId);
+        userRepository.recomputeRatingStats(otherId);
 
-        return buildState(conversation, viewerUserId, other);
+        return buildState(conversationId, fallbackLastMessageAt, viewerUserId, otherId, false);
     }
 
     @Transactional
     public ConversationRatingResponse dismissPrompt(UUID conversationId, UUID viewerUserId) {
         Conversation conversation = requireParticipantConversation(conversationId, viewerUserId);
         AppUser other = otherParticipant(conversation, viewerUserId);
+        UUID otherId = other.getId();
+        boolean otherIsTeam = Boolean.TRUE.equals(other.getIsTeam());
+        OffsetDateTime fallbackLastMessageAt = conversation.getLastMessageAt();
         promptRepository.upsertDismissed(conversationId, viewerUserId);
-        return buildState(conversation, viewerUserId, other);
+        return buildState(conversationId, fallbackLastMessageAt, viewerUserId, otherId, otherIsTeam);
     }
 
     @Transactional(readOnly = true)
@@ -167,20 +175,25 @@ public class RatingService {
         return PageResponse.of(result, this::toAdminResponse);
     }
 
-    private ConversationRatingResponse buildState(Conversation conversation, UUID viewerUserId, AppUser other) {
-        if (Boolean.TRUE.equals(other.getIsTeam())) {
+    private ConversationRatingResponse buildState(
+            UUID conversationId,
+            OffsetDateTime fallbackLastMessageAt,
+            UUID viewerUserId,
+            UUID otherId,
+            boolean otherIsTeam
+    ) {
+        if (otherIsTeam) {
             return ConversationRatingResponse.builder()
                     .canRate(false)
                     .shouldPrompt(false)
                     .build();
         }
-        UUID conversationId = conversation.getId();
         long myCount = messageRepository.countByConversationIdAndSenderIdAndIsDeletedFalse(conversationId, viewerUserId);
-        long otherCount = messageRepository.countByConversationIdAndSenderIdAndIsDeletedFalse(conversationId, other.getId());
+        long otherCount = messageRepository.countByConversationIdAndSenderIdAndIsDeletedFalse(conversationId, otherId);
         boolean canRate = myCount >= 1 && otherCount >= 1;
 
         UserRating existing = ratingRepository
-                .findByConversationIdAndRaterIdAndRateeId(conversationId, viewerUserId, other.getId())
+                .findByConversationIdAndRaterIdAndRateeId(conversationId, viewerUserId, otherId)
                 .orElse(null);
 
         ConversationRatingPrompt prompt = promptRepository
@@ -190,7 +203,7 @@ public class RatingService {
         OffsetDateTime lastSentAt = messageRepository
                 .findTopByConversationIdAndIsDeletedFalseOrderBySentAtDesc(conversationId)
                 .map(Message::getSentAt)
-                .orElse(conversation.getLastMessageAt());
+                .orElse(fallbackLastMessageAt);
 
         boolean inactiveEnough = lastSentAt != null
                 && !lastSentAt.plusHours(promptInactivityHours).isAfter(OffsetDateTime.now());

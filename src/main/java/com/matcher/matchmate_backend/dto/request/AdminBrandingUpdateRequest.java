@@ -36,6 +36,8 @@ public class AdminBrandingUpdateRequest {
 
     private Boolean maintenanceMode;
     private Boolean communityEnabled;
+    private Boolean winterThemeEnabled;
+    private Boolean winterGameEnabled;
 
     @Size(max = 200, message = "Google Maps API key cannot exceed 200 characters")
     private String googleMapsApiKey;
