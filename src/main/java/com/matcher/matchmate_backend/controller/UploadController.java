@@ -33,6 +33,8 @@ public class UploadController {
 
     private static final int PROFILE_PHOTO_MAX_DIMENSION = 1024;
     private static final int LISTING_PHOTO_MAX_DIMENSION = 1600;
+    private static final int THUMBNAIL_MAX_DIMENSION = 480;
+    private static final long THUMBNAIL_MAX_BYTES = 45 * 1024;
     private static final int MAX_LISTING_PHOTOS = 10;
 
     private final StorageService storageService;
@@ -74,11 +76,13 @@ public class UploadController {
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
             @RequestParam("file") MultipartFile file
     ) {
+        byte[] rawBytes = readBytes(file);
         byte[] compressed = imageProcessingService.recompress(
-                readBytes(file), PROFILE_PHOTO_MAX_DIMENSION, maxProfilePhotoBytes);
+                rawBytes, PROFILE_PHOTO_MAX_DIMENSION, maxProfilePhotoBytes);
 
-        String key = "profile/" + principal.getUserId() + "/" + UUID.randomUUID() + ".jpg";
-        StorageService.StoredObject stored = storageService.upload(key, compressed, "image/jpeg");
+        String baseKey = "profile/" + principal.getUserId() + "/" + UUID.randomUUID();
+        StorageService.StoredObject stored = storageService.upload(baseKey + ".jpg", compressed, "image/jpeg");
+        uploadThumbnailSafely(baseKey + "_thumb.jpg", compressed);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("url", stored.url()));
     }
@@ -101,12 +105,24 @@ public class UploadController {
 
         List<String> urls = compressed.stream()
                 .map(bytes -> {
-                    String key = "listings/" + principal.getUserId() + "/" + UUID.randomUUID() + ".jpg";
-                    return storageService.upload(key, bytes, "image/jpeg").url();
+                    String baseKey = "listings/" + principal.getUserId() + "/" + UUID.randomUUID();
+                    String url = storageService.upload(baseKey + ".jpg", bytes, "image/jpeg").url();
+                    uploadThumbnailSafely(baseKey + "_thumb.jpg", bytes);
+                    return url;
                 })
                 .toList();
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("urls", urls));
+    }
+
+    private void uploadThumbnailSafely(String thumbKey, byte[] sourceJpeg) {
+        try {
+            byte[] thumb = imageProcessingService.recompress(
+                    sourceJpeg, THUMBNAIL_MAX_DIMENSION, THUMBNAIL_MAX_BYTES);
+            storageService.upload(thumbKey, thumb, "image/jpeg");
+        } catch (Exception ignored) {
+            // Best-effort companion thumbnail; never block the primary upload.
+        }
     }
 
     /** One short walkthrough video for a room: MP4, at most 30 seconds, stored as-is. */

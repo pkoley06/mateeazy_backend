@@ -67,9 +67,10 @@ public class DiscoveryCardResponse {
      * own per card. Null for a Room Finder Mode card (nothing to like).
      */
     private Boolean likedByMe;
-    /** Room cards only: how many people liked the room and how many comments it has. */
+    /** Room cards only: how many people liked the room, commented, or opened room details. */
     private Integer likesCount;
     private Integer commentsCount;
+    private Integer viewsCount;
     /** When the listing was posted, or when the person started Room Finder Mode. */
     private java.time.OffsetDateTime createdAt;
     /** Room Finder cards only: ROOM (finding a room) or MATE (finding a flatmate). */

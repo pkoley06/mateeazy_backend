@@ -206,6 +206,11 @@ public class ListingService {
             // Disabled, deleted or suspended hosts are excluded from discovery; keep direct links consistent.
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
+        boolean isHost = host != null && viewerId != null && viewerId.equals(host.getId());
+        if (!isHost) {
+            listingRepository.incrementViewsCount(listingId);
+            listing.setViewsCount((listing.getViewsCount() != null ? listing.getViewsCount() : 0) + 1);
+        }
         ListingResponse response = toResponse(listing);
         withEngagement(List.of(response));
         if (listing.isMatchApplicable()) addCompatibility(response, viewerId, host);
@@ -345,6 +350,7 @@ public class ListingService {
                 .matchApplies(listing.isMatchApplicable())
                 .createdAt(listing.getCreatedAt())
                 .updatedAt(listing.getUpdatedAt())
+                .viewsCount(listing.getViewsCount() != null ? listing.getViewsCount() : 0)
                 .hostName(hostName)
                 .hostAge(hostAge)
                 .hostAvatarUrl(hostAvatarUrl)

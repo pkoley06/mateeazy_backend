@@ -435,6 +435,7 @@ public class DiscoveryService {
                 .photoUrls(listing.getPhotoUrls())
                 .videoUrls(listing.getVideoUrls())
                 .likedByMe(likedByMe)
+                .viewsCount(listing.getViewsCount() != null ? listing.getViewsCount() : 0)
                 .createdAt(listing.getCreatedAt())
                 .build();
     }

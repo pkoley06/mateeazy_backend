@@ -142,6 +142,10 @@ public class Listing {
     @Builder.Default
     private Boolean isAvailable = true;
 
+    @Column(name = "views_count", nullable = false)
+    @Builder.Default
+    private Integer viewsCount = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;

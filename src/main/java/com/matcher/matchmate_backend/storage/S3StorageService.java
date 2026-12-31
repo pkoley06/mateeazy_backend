@@ -90,6 +90,7 @@ public class S3StorageService implements StorageService {
                         .bucket(bucket)
                         .key(key)
                         .contentType(contentType)
+                        .cacheControl("public, max-age=31536000, immutable")
                         .build(),
                 RequestBody.fromBytes(data));
         return new StoredObject(key, publicBaseUrl + "/" + key);
