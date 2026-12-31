@@ -4,6 +4,7 @@ import com.matcher.matchmate_backend.model.entity.Listing;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,6 +26,10 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
     List<Listing> findMoveInExpiredNotNotified(@Param("today") java.time.LocalDate today);
     long countByIsAvailableTrue();
     List<Listing> findTop5ByOrderByCreatedAtDesc();
+
+    @Modifying
+    @Query("UPDATE Listing l SET l.viewsCount = l.viewsCount + 1 WHERE l.id = :id")
+    void incrementViewsCount(@Param("id") UUID id);
 
     /**
      * Rooms near a seeker whose hosts have "Room seekers nearby" on (no preference row = on)
